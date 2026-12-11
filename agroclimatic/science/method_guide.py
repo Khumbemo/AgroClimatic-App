@@ -61,11 +61,13 @@ def recommend(
     homogeneous_units: bool = False,
     pattern: str = "unknown",
     area_large: bool = False,
+    two_factors: bool = False,
 ) -> Recommendation:
     """
     gradients: known sources of variation across the site or bench (0, 1 or 2);
     pattern: spatial pattern of the plants, 'random', 'clumped' or 'unknown';
-    area_large: the site is too large or rugged to cover evenly.
+    area_large: the site is too large or rugged to cover evenly;
+    two_factors: two treatment factors are studied together (e.g. substrate × fertiliser).
     """
     size_text = QUADRAT_SIZE.get(life_form, QUADRAT_SIZE["herbs"])[1]
     if objective == "compare":
@@ -87,12 +89,28 @@ def recommend(
                 ],
                 ["Gomez & Gomez (1984), ch. 3", "Montgomery (2017), ch. 14"],
                 "experiment",
+                [("Factorial", "if both factors can be randomised to individual plots")],
+            )
+        if two_factors and gradients < 2:
+            return Recommendation(
+                "Factorial",
+                "Two-factor factorial in randomised complete blocks",
+                "Two treatment factors (e.g. substrate and fertiliser rate) that can both be applied to individual "
+                "plots. Testing them together shows whether the effect of one depends on the other (the A × B "
+                "interaction), which one-factor trials cannot detect.",
                 [
-                    (
-                        "RCBD",
-                        "if both factors can be randomised to individual plots: treat each combination as a treatment",
-                    )
+                    "Every combination of the levels of A and B is a treatment (a × b treatments).",
+                    "Randomise all combinations within each block; use blocks along any gradient.",
+                    "Look at the A × B interaction first: if it is significant, compare combinations rather than "
+                    "main-effect means.",
                 ],
+                [
+                    "Plots in a block are alike apart from treatment; no block × treatment interaction.",
+                    "The number of plots grows quickly (a × b × blocks); keep levels few.",
+                ],
+                ["Gomez & Gomez (1984), ch. 4", "Montgomery (2017), ch. 5"],
+                "experiment",
+                [("Split_Plot", "if one factor can only be applied to large units (e.g. irrigation per bed)")],
             )
         if gradients >= 2:
             return Recommendation(

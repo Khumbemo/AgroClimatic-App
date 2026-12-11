@@ -9,9 +9,10 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from ..data.fields import TABULAR
 from ..data.schema import RecordInvalid
 from ..data.seed import seed_once
-from ..data.store import DEFAULT_PATH, Store
+from ..data.store import DEFAULT_PATH, DEFAULT_WORKSPACE, Store, open_store
 
 # ---------------------------------------------------------------------------
 # Store
@@ -19,14 +20,29 @@ from ..data.store import DEFAULT_PATH, Store
 
 
 @st.cache_resource(show_spinner=False)
-def _open_store(path: str) -> Store:
-    store = Store(path)
+def _open_store(workspace: str, url: str, path: str) -> Store:
+    store = open_store(workspace, url=url or None, path=path)
     seed_once(store, examples=os.environ.get("AGROCLIMATIC_EXAMPLES", "1") != "0")
     return store
 
 
+def database_url() -> str:
+    """DATABASE_URL (PostgreSQL) from the environment or Streamlit secrets; empty for SQLite."""
+    from .auth import setting
+
+    return setting("DATABASE_URL") or ""
+
+
 def store() -> Store:
-    return _open_store(str(DEFAULT_PATH))
+    """The signed-in user's data (everything, without accounts)."""
+    from .auth import current_workspace
+
+    return _open_store(current_workspace(), database_url(), str(DEFAULT_PATH))
+
+
+def accounts_store() -> Store:
+    """The main database, which also holds the accounts."""
+    return _open_store(DEFAULT_WORKSPACE, database_url(), str(DEFAULT_PATH))
 
 
 # ---------------------------------------------------------------------------
@@ -233,8 +249,17 @@ def record_table(
                 (on_delete or (lambda i: s.remove(collection, i)))(rid)
             flash(f"Deleted {len(selected)} record{'s' if len(selected) > 1 else ''}.")
             st.rerun()
+        if len(selected) == 1 and collection in TABULAR:
+            from .editing import edit_form  # imported here: editing imports this module's store()
+
+            record = store().get(collection, selected[0])
+            if record:
+                with st.expander("Edit the selected record", icon=":material/edit:", expanded=True):
+                    if edit_form(store(), collection, record, key):
+                        flash("Changes saved.")
+                        st.rerun()
     else:
-        st.caption("Select rows to delete them. Use the table toolbar to search or download CSV.")
+        st.caption("Select a row to edit it, or rows to delete them. Use the table toolbar to search or download CSV.")
 
 
 def observations_from_table(df: pd.DataFrame, columns: dict[str, str]) -> tuple[list[dict], int]:

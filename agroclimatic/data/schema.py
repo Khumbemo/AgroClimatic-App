@@ -159,6 +159,32 @@ class ClimateReading(Record):
         return self
 
 
+class WeatherDay(Record):
+    """Outdoor daily weather for the nursery site (Open-Meteo model data, not a station)."""
+
+    date: IsoDate
+    tempMin: Num(-80, 70)
+    tempMax: Num(-80, 70)
+    tempMean: Num(-80, 70)
+    humidity: Pct | None = None
+    precipitation: Num(0, 2000) | None = None
+    """mm"""
+    radiation: Num(0, 60) | None = None
+    """Shortwave radiation sum, MJ m⁻² d⁻¹"""
+    et0: Num(0, 50) | None = None
+    """FAO-56 reference evapotranspiration, mm"""
+    windMax: Num(0, 500) | None = None
+    """km h⁻¹ at 10 m"""
+    forecast: bool = False
+    source: Text(60) = "Open-Meteo"
+
+    @model_validator(mode="after")
+    def _temperatures(self):
+        if self.tempMin > self.tempMax:
+            raise ValueError("Minimum temperature is above the maximum")
+        return self
+
+
 class FertigationEvent(Linked):
     """batchId None = applied to the whole nursery."""
 
@@ -271,7 +297,7 @@ class Calibration(Record):
     notes: Text(1000) = ""
 
 
-DESIGN_TYPES = ("CRD", "RCBD", "Latin_Square", "Split_Plot")
+DESIGN_TYPES = ("CRD", "RCBD", "Latin_Square", "Split_Plot", "Factorial")
 
 
 class PlotAssignment(BaseModel):
@@ -294,7 +320,7 @@ class Experiment(Record):
     replicates: Int(1, 100)
     treatments: Annotated[list[Required(80)], Field(min_length=2)]
     subTreatments: list[Required(80)] | None = None
-    """Sub-plot factor levels (split-plot designs only)."""
+    """Second-factor levels: sub-plot levels (split-plot) or factor B (factorial)."""
     assignments: list[PlotAssignment]
     blindMode: bool = False
     seed: int | None = None
@@ -405,6 +431,7 @@ SCHEMAS: dict[str, type[Record]] = {
     "germinationCounts": GerminationCount,
     "growthMeasurements": GrowthMeasurement,
     "climateReadings": ClimateReading,
+    "weatherDays": WeatherDay,
     "fertigationEvents": FertigationEvent,
     "pestObservations": PestObservation,
     "preSowingTreatments": PreSowingTreatment,

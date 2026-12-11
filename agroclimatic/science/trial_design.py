@@ -18,13 +18,14 @@ import secrets
 from collections.abc import Callable, Sequence
 from typing import Literal, TypeVar
 
-DesignType = Literal["CRD", "RCBD", "Latin_Square", "Split_Plot"]
-DESIGN_TYPES: tuple[DesignType, ...] = ("CRD", "RCBD", "Latin_Square", "Split_Plot")
+DesignType = Literal["CRD", "RCBD", "Latin_Square", "Split_Plot", "Factorial"]
+DESIGN_TYPES: tuple[DesignType, ...] = ("CRD", "RCBD", "Latin_Square", "Split_Plot", "Factorial")
 DESIGN_LABELS: dict[str, str] = {
     "CRD": "Completely randomised design",
     "RCBD": "Randomised complete block design",
     "Latin_Square": "Latin square",
     "Split_Plot": "Split-plot design",
+    "Factorial": "Two-factor factorial (RCBD)",
 }
 
 T = TypeVar("T")
@@ -123,6 +124,26 @@ def split_plot(main_levels: Sequence[str], sub_levels: Sequence[str], blocks: in
     return plots
 
 
+def factorial_rcbd(a_levels: Sequence[str], b_levels: Sequence[str], blocks: int, rand) -> list[dict]:
+    """Every A × B combination once per block, randomised independently in each block."""
+    combos = [(i, a, j, b) for i, a in enumerate(a_levels) for j, b in enumerate(b_levels)]
+    plots: list[dict] = []
+    for blk in range(blocks):
+        for p, (i, a, j, b) in enumerate(shuffle(combos, rand)):
+            plots.append(
+                {
+                    "plot": len(plots) + 1,
+                    "block": blk + 1,
+                    "position": p + 1,
+                    "treatment": a,
+                    "code": _code(i),
+                    "subTreatment": b,
+                    "subCode": _code(j, "S"),
+                }
+            )
+    return plots
+
+
 def design_problem(
     design_type: str, treatments: Sequence[str], replicates: int, sub_treatments: Sequence[str] = ()
 ) -> str | None:
@@ -143,11 +164,12 @@ def design_problem(
         return None
     if not isinstance(replicates, int) or replicates < 2:
         return "Use at least two replicates." if design_type == "CRD" else "Use at least two blocks."
-    if design_type == "Split_Plot":
+    if design_type in ("Split_Plot", "Factorial"):
+        what = "sub-plot levels" if design_type == "Split_Plot" else "levels of factor B"
         if len(sub_treatments) < 2:
-            return "Add at least two sub-plot levels."
+            return f"Add at least two {what}."
         if not unique(sub_treatments):
-            return "Sub-plot level names must be different."
+            return f"The {what} must have different names."
     return None
 
 
@@ -164,6 +186,8 @@ def generate_layout(
         return latin_square(treatments, rand)
     if design_type == "Split_Plot":
         return split_plot(treatments, sub_treatments, replicates, rand)
+    if design_type == "Factorial":
+        return factorial_rcbd(treatments, sub_treatments, replicates, rand)
     raise ValueError(f"Unknown design type: {design_type}")
 
 

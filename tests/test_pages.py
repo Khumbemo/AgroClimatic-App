@@ -185,3 +185,88 @@ def test_agrobot_suggestions_disappear_once_a_question_is_asked():
     assert not at.exception
     assert any("Seed lot SL-001" in m.value for m in at.markdown)  # answered
     assert not any(b.label.startswith("Seed lot SL-001") for b in at.button)  # suggestions gone
+
+
+def test_factorial_trial_with_transformation_and_extra_analyses():
+    from agroclimatic.data.store import Store
+    from agroclimatic.science.trial_design import generate_layout
+
+    s = Store(os.environ["AGROCLIMATIC_DB"])
+    plots = generate_layout("Factorial", ["Peat", "Coir"], 3, 11, ["0 N", "50 N"])
+    exp = s.add(
+        "experiments",
+        {
+            "name": "Factorial check",
+            "designType": "Factorial",
+            "treatments": ["Peat", "Coir"],
+            "subTreatments": ["0 N", "50 N"],
+            "replicates": 3,
+            "blocks": 3,
+            "assignments": plots,
+            "blindMode": True,
+            "seed": 11,
+            "layoutVersion": 2,
+        },
+    )
+    for name, f in [("Height", lambda i: 10 + i % 4 + i * 0.3), ("Initial height", lambda i: 3 + i * 0.1)]:
+        s.add(
+            "trialVariables",
+            {
+                "experimentId": exp["id"],
+                "name": name,
+                "unit": "cm",
+                "values": {str(p.get("plot") or i + 1): f(i) for i, p in enumerate(plots)},
+            },
+        )
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.switch_page("app_pages/experiments.py")
+    at.session_state["exp-pick"] = exp["id"]
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    text = " ".join(m.value for m in at.markdown)
+    assert "A × B combinations means" in text and "Factor B means" in text
+    next(w for w in at.selectbox if w.label == "Transformation").set_value("log10").run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Back-transformed" in df.value.columns for df in at.dataframe)
+    assert any("Rank-based tests are offered for CRD" in c.value for c in at.caption)
+    assert any("Covariance analysis is offered for CRD and RCBD" in c.value for c in at.caption)
+    assert any(m.label == "Spearman ρ" for m in at.metric)  # regression on the other variable
+    planner = [m for m in at.metric if m.label.startswith("Needed")]
+    assert planner and int(planner[0].value) >= 2
+
+
+def test_weather_page_and_home_show_stored_forecast_and_alerts():
+    from datetime import date, timedelta
+
+    from agroclimatic.data.store import Store
+    from agroclimatic.services import weather as svc
+
+    s = Store(os.environ["AGROCLIMATIC_DB"])
+    svc.set_site(s, svc.Site("Test nursery", 25.67, 94.11))
+    today = date.today()
+    times = [(today + timedelta(days=i)).isoformat() for i in range(-10, 4)]
+    payload = {
+        "daily": {
+            "time": times,
+            "temperature_2m_min": [8.0] * 11 + [-1.5, 9.0, 9.0],
+            "temperature_2m_max": [20.0] * 14,
+            "relative_humidity_2m_mean": [70] * 14,
+            "precipitation_sum": [1.0] * 14,
+            "shortwave_radiation_sum": [15.0] * 14,
+            "et0_fao_evapotranspiration": [3.0] * 14,
+            "wind_speed_10m_max": [12.0] * 14,
+        }
+    }
+    svc.save_days(s, svc.parse_daily(payload, today.isoformat()))
+    s.set_meta("weather-updated", f"{today.isoformat()}|{today.isoformat()}")
+    at = run("app_pages/weather.py")
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Frost forecast" in e.value for e in at.error)
+    assert any(m.label == "Outdoor VPD" for m in at.metric)
+    assert any("deficit 14 mm" in m.value for m in at.markdown)  # 7 × (3 − 1)
+    home = run("app_pages/home.py")
+    assert not home.exception, [e.value for e in home.exception]
+    assert any(h.value == "Weather · Test nursery" for h in home.subheader)
+    assert any("Frost forecast" in m.value for m in home.markdown)

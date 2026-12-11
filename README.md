@@ -26,12 +26,36 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 choose **Create app**, pick this repository and branch, and set the main file to `app.py`.
 Add secrets (below) under the app's **Settings → Secrets**.
 
-Its disk is temporary: the database is reset whenever the app restarts or redeploys. Download
-a backup in **Settings** regularly, or run the app on a server with a persistent disk (any host
-that can run `streamlit run app.py`; set `AGROCLIMATIC_DB` to a path on that disk).
+Its disk is temporary: a SQLite database there is reset whenever the app restarts or
+redeploys. For permanent storage, connect a free PostgreSQL database (next section).
 
-Everyone who can open a deployed app shares one database. For a public URL, set
-`APP_PASSWORD` so only your team can use it.
+### Permanent storage (free PostgreSQL)
+
+1. Create a free database. **Neon** (https://neon.com): sign up, create a project, then copy
+   the connection string from **Connect** (it looks like
+   `postgresql://USER:PASSWORD@ep-….neon.tech/neondb?sslmode=require`). Or **Supabase**
+   (https://supabase.com): create a project, press **Connect**, and copy the **Session pooler**
+   string (`postgresql://postgres.REF:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres`;
+   the direct connection is IPv6-only and may not work from Streamlit Cloud). Free Supabase
+   projects pause after a week without use and must be resumed in its dashboard; Neon's free
+   databases sleep when idle and wake on the next request.
+2. In the Streamlit app's **Settings → Secrets**, add `DATABASE_URL = "…"` with that string.
+   The app creates its tables on first start.
+3. To bring existing records across, download a backup in **Settings** *before* adding the
+   secret, then restore it afterwards. From a computer, `scripts/copy_to_postgres.py` copies a
+   local SQLite file directly.
+
+Keep the connection string secret: it contains the database password.
+
+### Accounts
+
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 8 characters) to require individual
+sign-in. The administrator account is created on first start and owns the existing records;
+in **Settings → Users** the administrator adds users, who either share the administrator's
+records (a team) or get their own separate records. Passwords are stored only as scrypt
+hashes. Users change their own password in **Settings**; the administrator can reset others'.
+Without accounts, `APP_PASSWORD` sets one shared password; without either, anyone with the
+link can use the app.
 
 ## Configuration
 
@@ -41,6 +65,9 @@ Environment variables, or `.streamlit/secrets.toml` (template: `.streamlit/secre
 |---|---|
 | `AGROCLIMATIC_DB` | Database file (default `data/agroclimatic.db`) |
 | `AGROCLIMATIC_EXAMPLES` | `0` to skip example records on first start |
+| `DATABASE_URL` | PostgreSQL connection string for permanent storage (Neon, Supabase or any PostgreSQL ≥ 12); without it, SQLite |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app) |
+| `AUTH_SECRET` | Optional key for signing sign-in cookies (default: derived from `ADMIN_PASSWORD`) |
 | `APP_PASSWORD` | Optional shared password for the whole app. A browser stays signed in for 30 days (signed cookie; changing the password signs everyone out); Settings has a Sign out button |
 | `GEMINI_API_KEY` | Optional. Enables AgroBot open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
 | `GEMINI_MODEL` | Default `gemini-flash-latest` |
@@ -54,7 +81,7 @@ app.py                     navigation, page config, optional password
 app_pages/                 one file per screen
 agroclimatic/
   science/calculations.py  germination, seedling quality, climate, fertigation formulas
-  science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot randomisation
+  science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot / factorial randomisation
   science/anova.py         ANOVA, Tukey HSD, compact letters, assumption tests
   science/sampling.py      seeded field-survey layouts (quadrats, transects, PCQ points)
   science/vegetation.py    phytosociology, PCQ, cover, diversity, rarefaction, sample size
@@ -83,7 +110,9 @@ Experiment ─< trial variables (one value per plot)
 
 - **Germination** (definitions as in Ranal & Santana 2006): final germination %, mean
   germination time Σ(tᵢnᵢ)/Σnᵢ, speed index Σ(nᵢ/tᵢ) (Maguire 1962), germination energy as
-  % germinated by day 7 after sowing.
+  % germinated by day 7 after sowing; T50 interpolated between counts (Coolbear, Francis &
+  Grierson 1984) and a three-parameter log-logistic curve fitted by nonlinear least squares
+  (fitted maximum, T50 and uniformity t90 − t10).
 - **Seedling quality**: sturdiness quotient H/D, shoot : root dry-mass ratio, Dickson quality
   index (Dickson, Leaf & Hosner 1960), relative growth rate (ln W₂ − ln W₁)/Δt.
 - **Climate**: VPD from the Tetens equation, dew point (Magnus form, same constants), daily
@@ -95,7 +124,13 @@ Experiment ─< trial variables (one value per plot)
   square and split-plot (main plots tested against error (a), sub-plots and A × B against
   error (b)); Tukey HSD / Tukey–Kramer from SciPy's studentized range distribution with
   compact letter display (Piepho 2004); CV; Shapiro–Wilk and Brown–Forsythe tests on
-  residuals, with residual and normal Q–Q plots.
+  residuals, with residual and normal Q–Q plots. Two-factor factorial in RCBD with Tukey tests
+  on A, B and A × B combinations. Transformations log₁₀(x), log₁₀(x + 1), √(x + 0.5) and
+  arcsine √p (Gomez & Gomez 1984, ch. 7) with back-transformed means. Kruskal–Wallis with
+  Dunn's test (tie-corrected, Holm-adjusted) for CRD, Friedman's test for RCBD. ANCOVA (CRD,
+  RCBD) with adjusted means, Tukey–Kramer tests and a test of equal slopes; linear regression
+  with Spearman's ρ. A replicate planner using the noncentral F distribution. Checked against
+  statsmodels and scikit-posthocs (`scripts/stats2_reference.py`).
 
 - **Choosing a design** (Method guide page): from the research objective and the site (gradients,
   life form, spatial pattern) to a recommended experimental or sampling design, with how to carry
@@ -111,6 +146,22 @@ Experiment ─< trial variables (one value per plot)
   cover; Shannon, Simpson, Pielou and Margalef indices; exact sample-based rarefaction and Chao2;
   species–area curves; the number of sampling units needed for ±10 % or ±20 % precision.
   The PCQ estimator and its interval are checked by simulating random forests of known density.
+
+- **Outdoor weather**: daily weather for the nursery site from Open-Meteo (free, no key; CC BY 4.0):
+  the last 92 days, a 7-day forecast and ERA5 history on request. Outdoor VPD by FAO-56
+  (e° averaged at Tmax and Tmin; Allen et al. 1998), approximate DLI from solar radiation
+  (PAR ≈ 45 % × 4.57 µmol J⁻¹; McCree 1972), growing degree days, rain − ET₀ balance, and
+  alerts for frost, heat (≥ 35 °C), heavy rain (≥ 64.5 mm, IMD) and strong wind. The app
+  server needs internet access to api.open-meteo.com.
+- **Stock & forecasts**: live seedlings per batch (germinated − deaths) projected with the
+  last 30 days' death rate, ready dates from the latest relative growth rate, months of
+  seed stock left at the past year's use, and seed needed for a target number of seedlings.
+  Home shows the forecast, 7-day climate trends and alerts from all of these.
+- **Data tools**: import Excel/CSV field sheets (templates per record type; rows matched to
+  batches, species and seed lots by name; every row validated before saving; re-imports skip
+  identical records), edit any record from its table, Word and PDF reports (batch, experiment,
+  survey, nursery summary) with an auto-written Methods paragraph, and A4 sheets of plot and batch
+  labels with QR codes.
 
 Results are tested against hand-worked values and against SciPy 1.17 / statsmodels 0.15
 reference output (`tests/*-reference.json`, generated by `scripts/`).

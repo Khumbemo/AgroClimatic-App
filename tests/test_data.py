@@ -1,4 +1,6 @@
 import json
+import os
+import uuid
 from datetime import date
 
 import pytest
@@ -6,13 +8,21 @@ import pytest
 from agroclimatic.data.backup import export_backup, restore_backup
 from agroclimatic.data.schema import RecordInvalid
 from agroclimatic.data.seed import load_examples, remove_examples, seed_once
-from agroclimatic.data.store import Store
+from agroclimatic.data.store import PostgresStore, Store
+
+# Set to a PostgreSQL URL (e.g. a local test server) to run the storage tests on PostgreSQL too.
+PG_URL = os.environ.get("AGROCLIMATIC_TEST_PG")
 
 
-@pytest.fixture
-def store():
+@pytest.fixture(params=["sqlite"] + (["postgres"] if PG_URL else []))
+def store(request):
     ticks = iter(f"2024-05-01T00:00:{i:02d}.000Z" for i in range(60))
-    return Store(":memory:", now=lambda: next(ticks))
+    if request.param == "sqlite":
+        yield Store(":memory:", now=lambda: next(ticks))
+        return
+    s = PostgresStore(PG_URL, "t" + uuid.uuid4().hex[:12], now=lambda: next(ticks))
+    yield s
+    s.clear()
 
 
 def test_add_update_remove(store):

@@ -8,6 +8,7 @@ from agroclimatic.science.calculations import (
     germination_speed_index,
     mean_germination_time,
 )
+from agroclimatic.science.germination_curve import coolbear_t50, fit_log_logistic
 from agroclimatic.services.ai import ai_enabled, interpret
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import BatchIndex, by_date_desc, fmt, header, iso, record_table, row, save, store, today
@@ -60,6 +61,33 @@ m[1].metric("Energy (day 7)", fmt(ge, 1, "%"), help="% of seeds sown that germin
 m[2].metric("Speed index", fmt(gsi, 2, "seeds d⁻¹"), help="Maguire (1962): Σ(nᵢ / tᵢ)")
 m[3].metric("Mean germination time", fmt(mgt, 1, "days"), help="Σ(tᵢ·nᵢ) / Σnᵢ")
 
+t50 = coolbear_t50(counts, sowing) if sowing and counts else None
+fit = fit_log_logistic(counts, sowing, n0) if sowing and n0 and counts else None
+if t50 is not None:
+    m = row(4)
+    m[0].metric(
+        "T50",
+        fmt(t50, 1, "days"),
+        help="Days to 50 % of final germination, interpolated between counts (Coolbear et al. 1984)",
+    )
+    if fit:
+        m[1].metric("Fitted maximum", fmt(fit.gmax, 1, "%"), help="Gmax of the log-logistic curve (% of seeds sown)")
+        m[2].metric("Fitted T50", fmt(fit.t50, 1, "days"), help=f"± {fmt(fit.se[1], 2)} days (standard error)")
+        m[3].metric(
+            "Uniformity (t10–t90)",
+            fmt(fit.uniformity, 1, "days"),
+            help="Days from 10 % to 90 % of final germination; smaller means more even emergence",
+        )
+        st.caption(
+            f"Three-parameter log-logistic curve G(t) = Gmax / (1 + (t / T50)^−b), b = {fmt(fit.b, 2)}, "
+            f"R² = {fmt(fit.r2, 3)}; t10 = {fmt(fit.t10, 1)} d, t90 = {fmt(fit.t90, 1)} d. Curve fits need "
+            "counts that cover the rise and the plateau; trust them less while germination is still climbing."
+        )
+    else:
+        st.caption(
+            "A germination curve is fitted once there are at least five counts after sowing (three parameters need spare points to estimate their error)."
+        )
+
 with st.form("new-count", clear_on_submit=True):
     st.markdown(f"**New count · {batch['batchNumber']}**")
     c = row(3, align="bottom")
@@ -89,7 +117,16 @@ if counts:
             charts.show(
                 charts.lines(
                     labels,
-                    {"Cumulative": [round(x, 1) for x in cum]},
+                    {"Cumulative": [round(x, 1) for x in cum]}
+                    | (
+                        {
+                            "Fitted curve": [
+                                round(float(fit.at(max(days_after_sowing(c["date"], sowing), 1e-9))), 1) for c in counts
+                            ]
+                        }
+                        if fit
+                        else {}
+                    ),
                     "Germination (% of sown)",
                     x_title,
                     hover_unit=" %",
