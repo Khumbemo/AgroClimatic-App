@@ -6,14 +6,19 @@ import streamlit as st
 from scipy import stats as sps
 
 from agroclimatic.science.anova import AnalysisError, AnovaResult, analyse
+from agroclimatic.science.transforms import TRANSFORMS, TransformError, back, forward
 from agroclimatic.science.trial_design import DESIGN_LABELS, DESIGN_TYPES, design_problem, generate_layout, new_seed
 from agroclimatic.science.trial_records import observations, plots_of
 from agroclimatic.services.ai import ai_enabled, suggest_design
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import flash, header, row, save, store
+from agroclimatic.ui.trial_extras import covariance, rank_tests, replicate_planner, scatter_fit
 
 s = store()
-header("Experimental design", "Randomised layouts for CRD, RCBD, Latin square and split-plot trials, with ANOVA.")
+header(
+    "Experimental design",
+    "Randomised layouts for CRD, RCBD, Latin square, split-plot and factorial trials, with ANOVA.",
+)
 
 
 def fmt_p(p):
@@ -64,18 +69,27 @@ with st.expander(
     # `index=`) gives the widget one source of its value.
     st.session_state.setdefault("exp-design", "RCBD")
     design = st.selectbox("Design", DESIGN_TYPES, format_func=DESIGN_LABELS.get, key="exp-design")
+    two_factor = design in ("Split_Plot", "Factorial")
     c = row(2)
     treatments_text = c[0].text_area(
-        "Main-plot levels" if design == "Split_Plot" else "Treatments",
+        {"Split_Plot": "Main-plot levels (factor A)", "Factorial": "Factor A levels"}.get(design, "Treatments"),
         placeholder="One per line, e.g.\nControl\nGA₃ 250 ppm\nCold stratification 30 d",
         height=150,
         key="exp-treatments",
     )
     sub_text = ""
-    if design == "Split_Plot":
+    if two_factor:
         sub_text = c[1].text_area(
-            "Sub-plot levels", placeholder="One per line, e.g.\n0 N\n50 N\n100 N", height=150, key="exp-sub"
+            "Sub-plot levels (factor B)" if design == "Split_Plot" else "Factor B levels",
+            placeholder="One per line, e.g.\n0 N\n50 N\n100 N",
+            height=150,
+            key="exp-sub",
         )
+        if design == "Factorial":
+            st.caption(
+                "Every A × B combination is a treatment, randomised within each block. Use a split-plot instead "
+                "when one factor needs large plots (e.g. irrigation or shade houses)."
+            )
     treatments = [t.strip() for t in treatments_text.splitlines() if t.strip()]
     subs = [t.strip() for t in sub_text.splitlines() if t.strip()]
     if design == "Latin_Square":
@@ -102,12 +116,12 @@ with st.expander(
     )
     if st.button("Create and randomise", type="primary", icon=":material/shuffle:"):
         problem = None if name.strip() else "Enter an experiment name."
-        problem = problem or design_problem(design, treatments, reps, subs if design == "Split_Plot" else ())
+        problem = problem or design_problem(design, treatments, reps, subs if two_factor else ())
         if problem:
             st.error(problem)
         else:
             seed = new_seed()
-            sub = subs if design == "Split_Plot" else None
+            sub = subs if two_factor else None
             created = {}
             if save(
                 lambda: created.update(
@@ -134,13 +148,16 @@ with st.expander(
                 st.session_state["exp-pick"] = created["id"]  # show the new experiment
                 st.rerun()
 
+with st.expander("How many replicates do I need?", icon=":material/calculate:"):
+    replicate_planner()
+
 
 # ---------------------------------------------------------------------------
 # Analysis display
 # ---------------------------------------------------------------------------
 
 
-def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[float]) -> None:
+def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[float], tf: str = "none") -> None:
     table = pd.DataFrame(
         [
             {
@@ -200,6 +217,7 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
                             "n": m.n,
                             "Group": m.letters,
                         }
+                        | ({"Back-transformed": sig(back(tf, m.mean))} if tf != "none" else {})
                         for m in comp.means
                     ]
                 ),
@@ -212,6 +230,11 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
         )
         if comp.anova_p >= 0.05:
             note += f" The ANOVA F-test for this factor is not significant (p {fmt_p(comp.anova_p)})."
+        if tf != "none":
+            note += (
+                " Means, SE and groups are on the transformed scale; back-transformed means are for reporting "
+                "(they estimate medians, not arithmetic means)."
+            )
         st.caption(note)
 
     st.markdown("**Assumption checks (residuals)**")
@@ -341,6 +364,8 @@ code_of.update({a["subTreatment"]: a["subCode"] for a in exp["assignments"] if a
 def level_label(level: str) -> str:
     if not exp.get("blindMode"):
         return level
+    if " · " in level and level not in code_of:  # an A × B combination
+        return " · ".join(level_label(part) for part in level.split(" · "))
     return f"{level} ({code_of.get(level, '?')})" if reveal else code_of.get(level, level)
 
 
@@ -526,13 +551,40 @@ with results_tab:
             st.caption(f"{len(var['values'])}/{len(plots)} plots recorded")
             if exp.get("blindMode") and not reveal:
                 st.caption("Blind trial: results use treatment codes. Turn on “Reveal treatment key” to show names.")
+            tf = st.selectbox(
+                "Transformation",
+                list(TRANSFORMS),
+                format_func=TRANSFORMS.get,
+                key=f"tf-{var['id']}",
+                help="Use when the residual checks below fail: counts, percentages and data whose spread grows "
+                "with the mean (Gomez & Gomez 1984, ch. 7).",
+            )
+            try:
+                obs_t = [{**o, "value": forward(tf, o["value"])} for o in obs]
+            except TransformError as e:
+                st.error(str(e))
+                obs_t, tf = obs, "none"
             result = None
             try:
-                result = analyse(exp["designType"], obs)
+                result = analyse(exp["designType"], obs_t)
             except AnalysisError as e:
                 st.info(str(e), icon=":material/info:")
+            unit = var.get("unit", "") if tf == "none" else "transformed"
             if result:
-                show_analysis(result, var.get("unit", ""), level_label, [o["value"] for o in obs])
+                show_analysis(result, unit, level_label, [o["value"] for o in obs_t], tf)
+                err = next((r for r in reversed(result.table) if r.source in ("Residual", "Error (b)")), None)
+                if tf == "none" and err and err.ms:
+                    st.caption(
+                        f"Plot-to-plot SD √(error MS) = {sig(math.sqrt(err.ms), 3)} {unit} — use it in “How many "
+                        "replicates do I need?” to plan the next trial."
+                    )
+            others = [v for v in variables if v["id"] != var["id"]]
+            with st.expander("Rank-based test (no normality assumption)", icon=":material/format_list_numbered:"):
+                rank_tests(exp, obs, level_label)
+            with st.expander("Adjust for a covariate (ANCOVA)", icon=":material/tune:"):
+                covariance(exp, var, others, level_label)
+            with st.expander("Relationship with another variable", icon=":material/scatter_plot:"):
+                scatter_fit(exp, var, others)
             st.download_button(
                 "Download data and ANOVA (TSV)",
                 export_tsv(exp, var, result),

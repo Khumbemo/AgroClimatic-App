@@ -54,7 +54,7 @@ app.py                     navigation, page config, optional password
 app_pages/                 one file per screen
 agroclimatic/
   science/calculations.py  germination, seedling quality, climate, fertigation formulas
-  science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot randomisation
+  science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot / factorial randomisation
   science/anova.py         ANOVA, Tukey HSD, compact letters, assumption tests
   science/sampling.py      seeded field-survey layouts (quadrats, transects, PCQ points)
   science/vegetation.py    phytosociology, PCQ, cover, diversity, rarefaction, sample size
@@ -83,7 +83,9 @@ Experiment ─< trial variables (one value per plot)
 
 - **Germination** (definitions as in Ranal & Santana 2006): final germination %, mean
   germination time Σ(tᵢnᵢ)/Σnᵢ, speed index Σ(nᵢ/tᵢ) (Maguire 1962), germination energy as
-  % germinated by day 7 after sowing.
+  % germinated by day 7 after sowing; T50 interpolated between counts (Coolbear, Francis &
+  Grierson 1984) and a three-parameter log-logistic curve fitted by nonlinear least squares
+  (fitted maximum, T50 and uniformity t90 − t10).
 - **Seedling quality**: sturdiness quotient H/D, shoot : root dry-mass ratio, Dickson quality
   index (Dickson, Leaf & Hosner 1960), relative growth rate (ln W₂ − ln W₁)/Δt.
 - **Climate**: VPD from the Tetens equation, dew point (Magnus form, same constants), daily
@@ -95,7 +97,13 @@ Experiment ─< trial variables (one value per plot)
   square and split-plot (main plots tested against error (a), sub-plots and A × B against
   error (b)); Tukey HSD / Tukey–Kramer from SciPy's studentized range distribution with
   compact letter display (Piepho 2004); CV; Shapiro–Wilk and Brown–Forsythe tests on
-  residuals, with residual and normal Q–Q plots.
+  residuals, with residual and normal Q–Q plots. Two-factor factorial in RCBD with Tukey tests
+  on A, B and A × B combinations. Transformations log₁₀(x), log₁₀(x + 1), √(x + 0.5) and
+  arcsine √p (Gomez & Gomez 1984, ch. 7) with back-transformed means. Kruskal–Wallis with
+  Dunn's test (tie-corrected, Holm-adjusted) for CRD, Friedman's test for RCBD. ANCOVA (CRD,
+  RCBD) with adjusted means, Tukey–Kramer tests and a test of equal slopes; linear regression
+  with Spearman's ρ. A replicate planner using the noncentral F distribution. Checked against
+  statsmodels and scikit-posthocs (`scripts/stats2_reference.py`).
 
 - **Choosing a design** (Method guide page): from the research objective and the site (gradients,
   life form, spatial pattern) to a recommended experimental or sampling design, with how to carry

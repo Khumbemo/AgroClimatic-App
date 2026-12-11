@@ -271,7 +271,7 @@ class Calibration(Record):
     notes: Text(1000) = ""
 
 
-DESIGN_TYPES = ("CRD", "RCBD", "Latin_Square", "Split_Plot")
+DESIGN_TYPES = ("CRD", "RCBD", "Latin_Square", "Split_Plot", "Factorial")
 
 
 class PlotAssignment(BaseModel):
@@ -294,7 +294,7 @@ class Experiment(Record):
     replicates: Int(1, 100)
     treatments: Annotated[list[Required(80)], Field(min_length=2)]
     subTreatments: list[Required(80)] | None = None
-    """Sub-plot factor levels (split-plot designs only)."""
+    """Second-factor levels: sub-plot levels (split-plot) or factor B (factorial)."""
     assignments: list[PlotAssignment]
     blindMode: bool = False
     seed: int | None = None

@@ -23,6 +23,7 @@ from ..science.calculations import (
     sturdiness_quotient,
     vpd,
 )
+from ..science.germination_curve import coolbear_t50, fit_log_logistic
 from ..science.sampling import METHODS, QUADRAT_METHODS
 from ..science.trial_design import DESIGN_LABELS
 from ..science.trial_records import observations, plots_of
@@ -78,7 +79,16 @@ def batch_report(store: Store, batch_id: str) -> Report:
                 ["Mean germination time (days)", mean_germination_time(counts, sowing)],
                 ["Germination speed index (seeds d⁻¹)", germination_speed_index(counts, sowing)],
                 ["Germination energy, day 7 (%)", germination_energy(counts, sown, sowing, 7)],
+                ["T50, interpolated (days)", coolbear_t50(counts, sowing)],
             ]
+            fit = fit_log_logistic(counts, sowing, sown) if sown else None
+            if fit:
+                rows += [
+                    ["Fitted maximum germination (%)", fit.gmax],
+                    ["Fitted T50 (days)", fit.t50],
+                    ["Uniformity, t10 to t90 (days)", fit.uniformity],
+                    ["Curve fit R²", fit.r2],
+                ]
         r.add(Table(["Index", "Value"], rows, f"{sum(c['count'] for c in counts)} germinants in {len(counts)} counts."))
         if sown:
             x = [days_after_sowing(c["date"], sowing) if sowing else c["date"] for c in counts]
@@ -184,7 +194,9 @@ def batch_report(store: Store, batch_id: str) -> Report:
         Para(
             "Germination percentage = Σnᵢ/N × 100; mean germination time = Σ(tᵢnᵢ)/Σnᵢ; germination speed index = "
             "Σ(nᵢ/tᵢ) (Maguire 1962); germination energy = % of seeds sown germinated by day 7 after sowing (definitions as "
-            "in Ranal & Santana 2006). Sturdiness quotient = height (cm)/root-collar diameter (mm); Dickson quality index = "
+            "in Ranal & Santana 2006). T50 is interpolated between counts (Coolbear, Francis & Grierson 1984); fitted "
+            "values come from a three-parameter log-logistic curve G(t) = Gmax/(1 + (t/T50)^−b) fitted by nonlinear "
+            "least squares, with uniformity = t90 − t10. Sturdiness quotient = height (cm)/root-collar diameter (mm); Dickson quality index = "
             "total dry mass/(H/D + shoot/root dry mass) (Dickson, Leaf & Hosner 1960); relative growth rate = "
             "(ln H₂ − ln H₁)/Δt. Survival is calculated on emerged seedlings where germination counts exist.",
             small=True,
@@ -206,10 +218,11 @@ def experiment_report(store: Store, experiment_id: str) -> Report:
     plots = plots_of(exp)
     r = Report(exp["name"], f"{DESIGN_LABELS[design]} · {len(plots)} plots · randomisation seed {exp.get('seed', '–')}")
     levels = [
-        ["Treatment" if design != "Split_Plot" else "Main plot", f"T{i + 1}", t]
+        [{"Split_Plot": "Main plot", "Factorial": "Factor A"}.get(design, "Treatment"), f"T{i + 1}", t]
         for i, t in enumerate(exp["treatments"])
     ]
-    levels += [["Sub-plot", f"S{i + 1}", t] for i, t in enumerate(exp.get("subTreatments") or [])]
+    sub_name = "Factor B" if design == "Factorial" else "Sub-plot"
+    levels += [[sub_name, f"S{i + 1}", t] for i, t in enumerate(exp.get("subTreatments") or [])]
     r.add(Heading("Design"), Table(["Factor", "Code", "Level"], levels))
     reps = len(exp["treatments"]) if design == "Latin_Square" else exp["replicates"]
     r.add(
@@ -220,6 +233,8 @@ def experiment_report(store: Store, experiment_id: str) -> Report:
                 "Latin_Square": f"{reps} × {reps} Latin square; each treatment occurs once in every row and column.",
                 "Split_Plot": f"Split-plot design in {reps} blocks: main-plot levels randomised within blocks, sub-plot levels "
                 "within main plots.",
+                "Factorial": f"Two-factor factorial in {reps} randomised complete blocks; every combination of the "
+                "levels of A and B occurs once in each block.",
             }[design]
         )
     )

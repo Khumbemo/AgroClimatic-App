@@ -10,7 +10,7 @@ header("Method guide", "Choose a sampling or experimental design for your resear
 LABELS = {**METHODS, **DESIGN_LABELS, "germination": "Standard germination test"}
 
 objective = st.radio("What do you want to find out?", list(OBJECTIVES), format_func=OBJECTIVES.get, key="mg-objective")
-life_form, gradients, hard, uniform, pattern, large = "trees", 0, False, False, "unknown", False
+life_form, gradients, hard, uniform, pattern, large, two = "trees", 0, False, False, "unknown", False, False
 with st.container(horizontal=True, gap="medium"):
     if objective == "compare":
         gradients = st.selectbox(
@@ -25,6 +25,10 @@ with st.container(horizontal=True, gap="medium"):
             help="Anything that makes some units differ from others before treatment: bench position, slope, soil, light.",
         )
         uniform = st.checkbox("Units are truly uniform (e.g. a growth chamber)", disabled=gradients > 0)
+        two = st.checkbox(
+            "Two treatment factors together",
+            help="E.g. 3 substrates × 2 fertiliser rates; every combination is tested.",
+        )
         hard = st.checkbox(
             "One factor can only be applied to large units",
             help="E.g. irrigation regime per bed or greenhouse compartment, with substrates or fertiliser inside.",
@@ -47,7 +51,7 @@ with st.container(horizontal=True, gap="medium"):
             }.get,
         )
 
-rec = recommend(objective, life_form, gradients, hard, uniform, pattern, large)
+rec = recommend(objective, life_form, gradients, hard, uniform, pattern, large, two_factors=two)
 
 with st.container(border=True):
     st.caption("Recommended design")

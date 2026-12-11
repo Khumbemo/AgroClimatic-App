@@ -9,6 +9,8 @@ def test_experimental_designs_follow_the_sources_of_variation():
     assert recommend("compare", gradients=1).method == "RCBD"
     assert recommend("compare", gradients=2).method == "Latin_Square"
     assert recommend("compare", gradients=2, hard_to_change_factor=True).method == "Split_Plot"
+    assert recommend("compare", gradients=1, two_factors=True).method == "Factorial"
+    assert recommend("compare", two_factors=True, hard_to_change_factor=True).method == "Split_Plot"
 
 
 def test_survey_methods_follow_objective_and_site():
@@ -34,6 +36,7 @@ def test_every_recommendation_is_complete_and_points_at_a_real_tool():
             {"pattern": "clumped"},
             {"area_large": True},
             {"hard_to_change_factor": True},
+            {"two_factors": True},
         ):
             r = recommend(objective, **kwargs)
             assert r.method in valid and r.why and r.how and r.assumptions and r.references

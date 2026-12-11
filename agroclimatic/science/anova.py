@@ -379,6 +379,61 @@ def _split_plot(obs: list[Observation]) -> AnovaResult:
     )
 
 
+def _factorial(obs: list[Observation]) -> AnovaResult:
+    """Two-factor factorial in randomised complete blocks: y = μ + βₖ + αᵢ + γⱼ + (αγ)ᵢⱼ + ε."""
+    if any(not o.get("subTreatment") for o in obs):
+        raise AnalysisError("Factorial observations need a level of factor B.")
+    A = _group(obs, lambda o: o["treatment"])
+    B = _group(obs, lambda o: o["subTreatment"])
+    R = _group(obs, lambda o: o["block"])
+    a, b, r = len(A), len(B), len(R)
+    if a < 2 or b < 2 or r < 2:
+        raise AnalysisError("A factorial analysis needs at least two levels of each factor and two blocks.")
+    _require_complete(obs, a * b * r, "every A × B combination in every block")
+    m_ab = _means(obs, lambda o: (o["treatment"], o["subTreatment"]))
+    if len(m_ab) != a * b or any(len({(o["treatment"], o["subTreatment"]) for o in g}) != a * b for g in R.values()):
+        raise AnalysisError("Each block must contain every A × B combination exactly once.")
+    gm = float(np.mean([o["value"] for o in obs]))
+    m_r = _means(obs, lambda o: o["block"])
+    m_a = _means(obs, lambda o: o["treatment"])
+    m_b = _means(obs, lambda o: o["subTreatment"])
+    ss_r = _ss_of_means(m_r, a * b, gm)
+    ss_a = _ss_of_means(m_a, r * b, gm)
+    ss_b = _ss_of_means(m_b, r * a, gm)
+    ss_ab = _ss_of_means(m_ab, r, gm) - ss_a - ss_b
+    ss_tot = sum((o["value"] - gm) ** 2 for o in obs)
+    ss_e = max(0.0, ss_tot - ss_r - ss_a - ss_b - ss_ab)
+    df_e = (a * b - 1) * (r - 1)
+    mse = ss_e / df_e
+    residuals = [o["value"] - m_ab[(o["treatment"], o["subTreatment"])] - m_r[o["block"]] + gm for o in obs]
+    a_row = _row("Factor A", a - 1, ss_a, mse, df_e, "Residual")
+    b_row = _row("Factor B", b - 1, ss_b, mse, df_e, "Residual")
+    ab_row = _row("A × B", (a - 1) * (b - 1), ss_ab, mse, df_e, "Residual")
+    cells = _group(obs, lambda o: (o["treatment"], o["subTreatment"]))
+    combos = OrderedDict((f"{k[0]} · {k[1]}", [o["value"] for o in g]) for k, g in cells.items())
+    return AnovaResult(
+        "Factorial",
+        len(obs),
+        gm,
+        [
+            _row("Block", r - 1, ss_r, mse, df_e, "Residual"),
+            a_row,
+            b_row,
+            ab_row,
+            AnovaRow("Residual", df_e, ss_e, mse),
+            AnovaRow("Total", len(obs) - 1, ss_tot),
+        ],
+        [
+            _tukey("Factor A", _values(A), mse, df_e, a_row.p if a_row.p is not None else 1.0, r * b),
+            _tukey("Factor B", _values(B), mse, df_e, b_row.p if b_row.p is not None else 1.0, r * a),
+            _tukey("A × B combinations", combos, mse, df_e, ab_row.p if ab_row.p is not None else 1.0, r),
+        ],
+        [("CV", math.sqrt(mse) / gm * 100)],
+        residuals,
+        groups=[[o["value"] for o in g] for g in cells.values()],
+    )
+
+
 # ---------------------------------------------------------------------------
 # assumption tests
 # ---------------------------------------------------------------------------
@@ -416,7 +471,9 @@ def analyse(design: str, observations: Sequence[Observation]) -> AnovaResult:
     obs = [o for o in observations if isinstance(o.get("value"), (int, float)) and math.isfinite(o["value"])]
     if len(obs) < 3:
         raise AnalysisError("Enter values for more plots before analysing.")
-    fn = {"CRD": _crd, "RCBD": _rcbd, "Latin_Square": _latin, "Split_Plot": _split_plot}.get(design)
+    fn = {"CRD": _crd, "RCBD": _rcbd, "Latin_Square": _latin, "Split_Plot": _split_plot, "Factorial": _factorial}.get(
+        design
+    )
     if fn is None:
         raise AnalysisError(f"Unknown design: {design}")
     result = fn(obs)
