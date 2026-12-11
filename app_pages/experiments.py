@@ -7,6 +7,7 @@ from scipy import stats as sps
 
 from agroclimatic.science.anova import AnalysisError, AnovaResult, analyse
 from agroclimatic.science.trial_design import DESIGN_LABELS, DESIGN_TYPES, design_problem, generate_layout, new_seed
+from agroclimatic.science.trial_records import observations, plots_of
 from agroclimatic.services.ai import ai_enabled, suggest_design
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import flash, header, row, save, store
@@ -27,11 +28,6 @@ def sig(v, d=4):
     if v is None or not math.isfinite(v):
         return float("nan")  # shown as an empty cell
     return round(v, 1) if abs(v) >= 1000 else float(f"{v:.{d}g}")
-
-
-def plots_of(exp):
-    """Plots in field order with a stable plot number (older layouts had none stored)."""
-    return [{**a, "plotNo": a.get("plot") or i + 1} for i, a in enumerate(exp["assignments"])]
 
 
 # ---------------------------------------------------------------------------
@@ -526,18 +522,7 @@ with results_tab:
                         st.rerun()
 
         if var:
-            obs = [
-                {
-                    "block": p["block"],
-                    "row": p.get("row"),
-                    "col": p.get("col"),
-                    "treatment": p["treatment"],
-                    "subTreatment": p.get("subTreatment"),
-                    "value": var["values"][str(p["plotNo"])],
-                }
-                for p in plots
-                if str(p["plotNo"]) in var["values"]
-            ]
+            obs = observations(exp, var)
             st.caption(f"{len(var['values'])}/{len(plots)} plots recorded")
             if exp.get("blindMode") and not reveal:
                 st.caption("Blind trial: results use treatment codes. Turn on “Reveal treatment key” to show names.")

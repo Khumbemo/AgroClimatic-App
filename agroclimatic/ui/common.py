@@ -9,6 +9,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from ..data.fields import TABULAR
 from ..data.schema import RecordInvalid
 from ..data.seed import seed_once
 from ..data.store import DEFAULT_PATH, Store
@@ -233,8 +234,17 @@ def record_table(
                 (on_delete or (lambda i: s.remove(collection, i)))(rid)
             flash(f"Deleted {len(selected)} record{'s' if len(selected) > 1 else ''}.")
             st.rerun()
+        if len(selected) == 1 and collection in TABULAR:
+            from .editing import edit_form  # imported here: editing imports this module's store()
+
+            record = store().get(collection, selected[0])
+            if record:
+                with st.expander("Edit the selected record", icon=":material/edit:", expanded=True):
+                    if edit_form(store(), collection, record, key):
+                        flash("Changes saved.")
+                        st.rerun()
     else:
-        st.caption("Select rows to delete them. Use the table toolbar to search or download CSV.")
+        st.caption("Select a row to edit it, or rows to delete them. Use the table toolbar to search or download CSV.")
 
 
 def observations_from_table(df: pd.DataFrame, columns: dict[str, str]) -> tuple[list[dict], int]:

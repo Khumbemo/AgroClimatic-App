@@ -35,6 +35,10 @@ pages = {
         st.Page(P + "mortality.py", title="Mortality diagnostics", icon=":material/heart_broken:"),
         st.Page(P + "audit.py", title="Data quality & audit", icon=":material/verified:"),
     ],
+    "Data": [
+        st.Page(P + "import_data.py", title="Import data", icon=":material/upload_file:"),
+        st.Page(P + "reports.py", title="Reports & labels", icon=":material/description:"),
+    ],
     "Assist": [
         st.Page(P + "calculators.py", title="Calculators", icon=":material/calculate:"),
         st.Page(P + "agrobot.py", title="AgroBot", icon=":material/smart_toy:"),
