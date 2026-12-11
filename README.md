@@ -120,6 +120,16 @@ Experiment ─< trial variables (one value per plot)
   species–area curves; the number of sampling units needed for ±10 % or ±20 % precision.
   The PCQ estimator and its interval are checked by simulating random forests of known density.
 
+- **Outdoor weather**: daily weather for the nursery site from Open-Meteo (free, no key; CC BY 4.0):
+  the last 92 days, a 7-day forecast and ERA5 history on request. Outdoor VPD by FAO-56
+  (e° averaged at Tmax and Tmin; Allen et al. 1998), approximate DLI from solar radiation
+  (PAR ≈ 45 % × 4.57 µmol J⁻¹; McCree 1972), growing degree days, rain − ET₀ balance, and
+  alerts for frost, heat (≥ 35 °C), heavy rain (≥ 64.5 mm, IMD) and strong wind. The app
+  server needs internet access to api.open-meteo.com.
+- **Stock & forecasts**: live seedlings per batch (germinated − deaths) projected with the
+  last 30 days' death rate, ready dates from the latest relative growth rate, months of
+  seed stock left at the past year's use, and seed needed for a target number of seedlings.
+  Home shows the forecast, 7-day climate trends and alerts from all of these.
 - **Data tools**: import Excel/CSV field sheets (templates per record type; rows matched to
   batches, species and seed lots by name; every row validated before saving; re-imports skip
   identical records), edit any record from its table, Word and PDF reports (batch, experiment,

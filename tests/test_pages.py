@@ -235,3 +235,38 @@ def test_factorial_trial_with_transformation_and_extra_analyses():
     assert any(m.label == "Spearman ρ" for m in at.metric)  # regression on the other variable
     planner = [m for m in at.metric if m.label.startswith("Needed")]
     assert planner and int(planner[0].value) >= 2
+
+
+def test_weather_page_and_home_show_stored_forecast_and_alerts():
+    from datetime import date, timedelta
+
+    from agroclimatic.data.store import Store
+    from agroclimatic.services import weather as svc
+
+    s = Store(os.environ["AGROCLIMATIC_DB"])
+    svc.set_site(s, svc.Site("Test nursery", 25.67, 94.11))
+    today = date.today()
+    times = [(today + timedelta(days=i)).isoformat() for i in range(-10, 4)]
+    payload = {
+        "daily": {
+            "time": times,
+            "temperature_2m_min": [8.0] * 11 + [-1.5, 9.0, 9.0],
+            "temperature_2m_max": [20.0] * 14,
+            "relative_humidity_2m_mean": [70] * 14,
+            "precipitation_sum": [1.0] * 14,
+            "shortwave_radiation_sum": [15.0] * 14,
+            "et0_fao_evapotranspiration": [3.0] * 14,
+            "wind_speed_10m_max": [12.0] * 14,
+        }
+    }
+    svc.save_days(s, svc.parse_daily(payload, today.isoformat()))
+    s.set_meta("weather-updated", f"{today.isoformat()}|{today.isoformat()}")
+    at = run("app_pages/weather.py")
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Frost forecast" in e.value for e in at.error)
+    assert any(m.label == "Outdoor VPD" for m in at.metric)
+    assert any("deficit 14 mm" in m.value for m in at.markdown)  # 7 × (3 − 1)
+    home = run("app_pages/home.py")
+    assert not home.exception, [e.value for e in home.exception]
+    assert any(h.value == "Weather · Test nursery" for h in home.subheader)
+    assert any("Frost forecast" in m.value for m in home.markdown)

@@ -17,9 +17,11 @@ pages = {
         st.Page(P + "batches.py", title="Nursery batches", icon=":material/potted_plant:"),
         st.Page(P + "seed_lots.py", title="Seed lots", icon=":material/inventory_2:"),
         st.Page(P + "species.py", title="Species database", icon=":material/menu_book:"),
+        st.Page(P + "stock.py", title="Stock & forecasts", icon=":material/trending_up:"),
     ],
     "Measurements": [
         st.Page(P + "environment.py", title="Environmental logs", icon=":material/thermostat:"),
+        st.Page(P + "weather.py", title="Outdoor weather", icon=":material/partly_cloudy_day:"),
         st.Page(P + "germination.py", title="Germination tracker", icon=":material/eco:"),
         st.Page(P + "treatments.py", title="Treatment logs", icon=":material/science:"),
         st.Page(P + "irrigation.py", title="Irrigation log", icon=":material/water_drop:"),
