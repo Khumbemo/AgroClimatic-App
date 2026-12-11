@@ -1,10 +1,15 @@
 """
-Optional shared password (APP_PASSWORD in env or Streamlit secrets) for hosted deployments.
+Sign-in for hosted deployments, configured in the environment or Streamlit secrets:
 
-After a correct password the browser keeps a signed sign-in cookie for 30 days, so reloading a
-page or opening a link does not ask again. The cookie holds only an expiry time and an
-HMAC-SHA256 signature keyed with the password: it reveals nothing about the password, cannot be
-forged without it, and changing APP_PASSWORD signs everyone out.
+- Accounts: ADMIN_USERNAME and ADMIN_PASSWORD create the administrator on first start; the
+  administrator adds other users in Settings. Each user signs in with a username and password.
+- Shared password: APP_PASSWORD alone asks everyone for the same password.
+- Neither: no sign-in (for a computer only you use).
+
+After signing in, the browser keeps a signed cookie for 30 days, so reloading a page or opening a
+link does not ask again. The cookie holds only the username, an expiry time and an HMAC-SHA256
+signature; it cannot be forged without the server secret, and changing a password (or
+APP_PASSWORD) signs that user (or everyone) out.
 """
 
 from __future__ import annotations
@@ -19,20 +24,52 @@ import streamlit as st
 
 COOKIE = "agroclimatic_auth"
 DAYS = 30
+MAX_FAILURES, LOCK_SECONDS = 10, 15 * 60
+_failures: dict[str, list[float]] = {}  # username → times of recent wrong passwords (this server)
 
 
-def _password() -> str | None:
-    value = os.environ.get("APP_PASSWORD")
+def locked_out(username: str, now: float | None = None) -> bool:
+    now = now if now is not None else time.time()
+    recent = [t for t in _failures.get(username, []) if now - t < LOCK_SECONDS]
+    _failures[username] = recent
+    return len(recent) >= MAX_FAILURES
+
+
+def record_failure(username: str, now: float | None = None) -> None:
+    _failures.setdefault(username, []).append(now if now is not None else time.time())
+
+
+def setting(name: str) -> str | None:
+    """A value from the environment or Streamlit secrets."""
+    value = os.environ.get(name)
     if value:
         return value
     try:
-        return st.secrets.get("APP_PASSWORD")
+        return st.secrets.get(name) or None
     except Exception:
         return None
 
 
+def _password() -> str | None:
+    return setting("APP_PASSWORD")
+
+
 def password_enabled() -> bool:
-    return bool(_password())
+    return bool(_password()) or accounts_enabled()
+
+
+def accounts_enabled() -> bool:
+    return bool(setting("ADMIN_USERNAME") and setting("ADMIN_PASSWORD"))
+
+
+def current_user() -> dict | None:
+    """The signed-in account (accounts mode only)."""
+    return st.session_state.get("_user")
+
+
+def current_workspace() -> str:
+    user = current_user()
+    return user["workspace"] if user else "default"
 
 
 def _signature(password: str, expires: int) -> str:
@@ -57,6 +94,37 @@ def token_valid(password: str, token: str | None, now: float | None = None) -> b
     return hmac.compare_digest(sig, _signature(password, expires))
 
 
+def _user_signature(secret: str, username: str, pw_hash: str, expires: int) -> str:
+    msg = f"agroclimatic-user:{username}:{expires}:{pw_hash}".encode()
+    return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def make_user_token(secret: str, user: dict, now: float | None = None, days: int = DAYS) -> str:
+    """Sign-in token "username.expiry.signature"; usernames contain no dots."""
+    expires = int((now if now is not None else time.time()) + days * 86_400)
+    return f"{user['username']}.{expires}.{_user_signature(secret, user['username'], user['hash'], expires)}"
+
+
+def user_from_token(secret: str, token: str | None, lookup, now: float | None = None) -> dict | None:
+    """The account a valid, unexpired token belongs to; `lookup(username)` reads the account."""
+    try:
+        username, expires_text, sig = (token or "").split(".", 2)
+        expires = int(expires_text)
+    except ValueError:
+        return None
+    if expires < (now if now is not None else time.time()):
+        return None
+    user = lookup(username)
+    if not user:
+        return None
+    ok = hmac.compare_digest(sig, _user_signature(secret, username, user["hash"], expires))
+    return user if ok else None
+
+
+def _secret() -> str:
+    return setting("AUTH_SECRET") or setting("ADMIN_PASSWORD") or ""
+
+
 def _write_cookie(value: str, max_age: int) -> None:
     # Runs in the page: SameSite=Strict, Secure on HTTPS; max_age 0 deletes the cookie.
     st.html(
@@ -68,7 +136,58 @@ document.cookie = {json.dumps(COOKIE)} + "=" + {json.dumps(value)} + "; Max-Age=
     )
 
 
+def _require_account() -> None:
+    from agroclimatic.data.accounts import AccountError, authenticate, ensure_admin
+    from agroclimatic.ui.common import accounts_store
+
+    store = accounts_store()
+    try:
+        ensure_admin(store, setting("ADMIN_USERNAME"), setting("ADMIN_PASSWORD"))
+    except AccountError as e:
+        st.error(f"ADMIN_USERNAME / ADMIN_PASSWORD: {e}")
+        st.stop()
+    if current_user():
+        token = st.session_state.pop("_set_cookie", None)
+        if token:
+            _write_cookie(token, DAYS * 86_400)
+        fresh = store.get_user(current_user()["username"])  # role or workspace may have changed
+        if fresh and fresh["hash"] == current_user()["hash"]:
+            st.session_state["_user"] = fresh
+            return
+        st.session_state.pop("_user", None)  # deleted, or password changed elsewhere
+    signed_out = st.session_state.get("_signed_out", False)
+    if not signed_out:
+        user = user_from_token(_secret(), st.context.cookies.get(COOKIE), store.get_user)
+        if user:
+            st.session_state["_user"] = user
+            return
+    else:
+        _write_cookie("", 0)
+    st.title(":material/potted_plant: AgroClimatic")
+    with st.form("login"):
+        username = st.text_input("Username", autocomplete="username")
+        entered = st.text_input("Password", type="password", autocomplete="current-password")
+        ok = st.form_submit_button("Sign in", type="primary")
+    if ok:
+        name = username.strip().lower()
+        if locked_out(name):
+            st.error("Too many wrong passwords for this username. Try again in 15 minutes.")
+            st.stop()
+        user = authenticate(store, name, entered)
+        if user:
+            _failures.pop(name, None)
+            st.session_state.update(_user=user, _signed_out=False, _set_cookie=make_user_token(_secret(), user))
+            st.rerun()
+        record_failure(name)
+        st.error("Incorrect username or password.")
+    st.caption("Forgotten your password? Ask the administrator to set a new one.")
+    st.stop()
+
+
 def require_password() -> None:
+    if accounts_enabled():
+        _require_account()
+        return
     expected = _password()
     if not expected:
         return
@@ -98,4 +217,5 @@ def require_password() -> None:
 def sign_out() -> None:
     """Forget the sign-in in this session and browser."""
     st.session_state.update(_authenticated=False, _signed_out=True)
+    st.session_state.pop("_user", None)
     st.rerun()

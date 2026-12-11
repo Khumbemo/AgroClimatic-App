@@ -26,12 +26,36 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 choose **Create app**, pick this repository and branch, and set the main file to `app.py`.
 Add secrets (below) under the app's **Settings → Secrets**.
 
-Its disk is temporary: the database is reset whenever the app restarts or redeploys. Download
-a backup in **Settings** regularly, or run the app on a server with a persistent disk (any host
-that can run `streamlit run app.py`; set `AGROCLIMATIC_DB` to a path on that disk).
+Its disk is temporary: a SQLite database there is reset whenever the app restarts or
+redeploys. For permanent storage, connect a free PostgreSQL database (next section).
 
-Everyone who can open a deployed app shares one database. For a public URL, set
-`APP_PASSWORD` so only your team can use it.
+### Permanent storage (free PostgreSQL)
+
+1. Create a free database. **Neon** (https://neon.com): sign up, create a project, then copy
+   the connection string from **Connect** (it looks like
+   `postgresql://USER:PASSWORD@ep-….neon.tech/neondb?sslmode=require`). Or **Supabase**
+   (https://supabase.com): create a project, press **Connect**, and copy the **Session pooler**
+   string (`postgresql://postgres.REF:PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres`;
+   the direct connection is IPv6-only and may not work from Streamlit Cloud). Free Supabase
+   projects pause after a week without use and must be resumed in its dashboard; Neon's free
+   databases sleep when idle and wake on the next request.
+2. In the Streamlit app's **Settings → Secrets**, add `DATABASE_URL = "…"` with that string.
+   The app creates its tables on first start.
+3. To bring existing records across, download a backup in **Settings** *before* adding the
+   secret, then restore it afterwards. From a computer, `scripts/copy_to_postgres.py` copies a
+   local SQLite file directly.
+
+Keep the connection string secret: it contains the database password.
+
+### Accounts
+
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 8 characters) to require individual
+sign-in. The administrator account is created on first start and owns the existing records;
+in **Settings → Users** the administrator adds users, who either share the administrator's
+records (a team) or get their own separate records. Passwords are stored only as scrypt
+hashes. Users change their own password in **Settings**; the administrator can reset others'.
+Without accounts, `APP_PASSWORD` sets one shared password; without either, anyone with the
+link can use the app.
 
 ## Configuration
 
@@ -41,6 +65,9 @@ Environment variables, or `.streamlit/secrets.toml` (template: `.streamlit/secre
 |---|---|
 | `AGROCLIMATIC_DB` | Database file (default `data/agroclimatic.db`) |
 | `AGROCLIMATIC_EXAMPLES` | `0` to skip example records on first start |
+| `DATABASE_URL` | PostgreSQL connection string for permanent storage (Neon, Supabase or any PostgreSQL ≥ 12); without it, SQLite |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app) |
+| `AUTH_SECRET` | Optional key for signing sign-in cookies (default: derived from `ADMIN_PASSWORD`) |
 | `APP_PASSWORD` | Optional shared password for the whole app. A browser stays signed in for 30 days (signed cookie; changing the password signs everyone out); Settings has a Sign out button |
 | `GEMINI_API_KEY` | Optional. Enables AgroBot open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
 | `GEMINI_MODEL` | Default `gemini-flash-latest` |

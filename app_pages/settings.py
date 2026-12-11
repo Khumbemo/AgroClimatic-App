@@ -4,22 +4,29 @@ from datetime import date
 import streamlit as st
 
 from agroclimatic import __version__
+from agroclimatic.data.accounts import AccountError, create_user, delete_user, set_password, verify_password
 from agroclimatic.data.backup import export_backup, restore_backup
 from agroclimatic.data.schema import COLLECTIONS
 from agroclimatic.data.seed import load_examples, remove_examples
+from agroclimatic.data.store import DEFAULT_WORKSPACE
 from agroclimatic.services.ai import ai_enabled, model
-from agroclimatic.ui.auth import password_enabled, sign_out
-from agroclimatic.ui.common import flash, header, store
+from agroclimatic.ui.auth import accounts_enabled, current_user, password_enabled, sign_out
+from agroclimatic.ui.common import accounts_store, flash, header, row, store
 
 s = store()
 header("Settings")
 
 st.subheader("Data", anchor=False)
-st.write(
-    f"Records are stored in a SQLite database on the server running this app (`{s.path}`). "
-    "Keep regular backups; on hosts with temporary disks (such as Streamlit Community Cloud) the database is reset "
-    "when the app restarts."
-)
+st.write(f"Records are stored in {s.describe()}.")
+if s.backend == "SQLite":
+    st.warning(
+        "On hosts with temporary disks, such as Streamlit Community Cloud, this file is reset when the app restarts. "
+        "Keep regular backups, or connect a free PostgreSQL database (Supabase or Neon) by setting DATABASE_URL in "
+        "the app's secrets; see the README. Restore a backup there to move your records.",
+        icon=":material/cloud_off:",
+    )
+else:
+    st.caption(":material/cloud_done: Permanent storage. Backups are still useful before large changes.")
 counts = {c: s.count(c) for c in COLLECTIONS}
 st.caption(f"{sum(counts.values())} records in {sum(1 for n in counts.values() if n)} collections.")
 
@@ -81,6 +88,103 @@ st.write(
 
 st.subheader("Appearance", anchor=False)
 st.write("Light and dark themes: open the ⋮ menu (top right) → Settings → Theme.")
+
+user = current_user()
+if accounts_enabled() and user:
+    acc = accounts_store()
+    st.subheader("Account", anchor=False)
+    st.write(
+        f"Signed in as **{user['username']}** ({user['role']}) · workspace "
+        + ("shared with the administrator" if user["workspace"] == DEFAULT_WORKSPACE else f"`{user['workspace']}`")
+    )
+    with st.expander("Change my password", icon=":material/key:"):
+        with st.form("pw-change", clear_on_submit=True):
+            old = st.text_input("Current password", type="password", autocomplete="current-password")
+            new = st.text_input("New password", type="password", autocomplete="new-password")
+            new2 = st.text_input("Repeat new password", type="password", autocomplete="new-password")
+            if st.form_submit_button("Change password", type="primary"):
+                if not verify_password(old, acc.get_user(user["username"])["hash"]):
+                    st.error("The current password is not correct.")
+                elif new != new2:
+                    st.error("The new passwords do not match.")
+                else:
+                    try:
+                        fresh = set_password(acc, user["username"], new)
+                    except AccountError as e:
+                        st.error(str(e))
+                    else:
+                        from agroclimatic.ui.auth import _secret, make_user_token
+
+                        st.session_state.update(_user=fresh, _set_cookie=make_user_token(_secret(), fresh))
+                        flash("Password changed. Other browsers signed in to this account are signed out.")
+                        st.rerun()
+
+    if user["role"] == "admin":
+        st.subheader("Users", anchor=False)
+        users = acc.list_users()
+        st.dataframe(
+            [
+                {
+                    "Username": u["username"],
+                    "Role": u["role"],
+                    "Data": "shared (administrator's)" if u["workspace"] == DEFAULT_WORKSPACE else "own workspace",
+                    "Created": u.get("createdAt", "")[:10],
+                }
+                for u in users
+            ],
+            hide_index=True,
+        )
+        with st.expander("Add a user", icon=":material/person_add:"):
+            with st.form("user-add", clear_on_submit=True):
+                c = row(2)
+                name = c[0].text_input("Username", placeholder="asha")
+                pw = c[1].text_input(
+                    "Temporary password", type="password", autocomplete="new-password", help="At least 8 characters"
+                )
+                c = row(2)
+                role = c[0].selectbox("Role", ["user", "admin"], help="Administrators manage users.")
+                shared = c[1].radio(
+                    "Data",
+                    ["shared", "own"],
+                    format_func={"shared": "Share the administrator's records", "own": "Own separate records"}.get,
+                    horizontal=True,
+                )
+                if st.form_submit_button("Add user", type="primary"):
+                    try:
+                        new_user = create_user(acc, name, pw, role, DEFAULT_WORKSPACE if shared == "shared" else None)
+                    except AccountError as e:
+                        st.error(str(e))
+                    else:
+                        flash(
+                            f"Added {new_user['username']}. Give them the temporary password to sign in and change it."
+                        )
+                        st.rerun()
+        others = [u["username"] for u in users if u["username"] != user["username"]]
+        if others:
+            with st.expander("Reset a password or remove a user", icon=":material/manage_accounts:"):
+                who = st.selectbox("User", others)
+                with st.form("user-reset", clear_on_submit=True):
+                    pw = st.text_input("New password", type="password", autocomplete="new-password")
+                    if st.form_submit_button("Set password"):
+                        try:
+                            set_password(acc, who, pw)
+                        except AccountError as e:
+                            st.error(str(e))
+                        else:
+                            flash(f"New password set for {who}; their other sign-ins end.")
+                            st.rerun()
+                with st.popover("Remove user", icon=":material/person_remove:"):
+                    st.write(
+                        f"Remove **{who}**? Their sign-in stops working. Records they entered stay in the workspace."
+                    )
+                    if st.button("Remove", type="primary", key="user-remove"):
+                        try:
+                            delete_user(acc, who, user["username"])
+                        except AccountError as e:
+                            st.error(str(e))
+                        else:
+                            flash(f"Removed {who}.")
+                            st.rerun()
 
 if password_enabled():
     st.subheader("Sign-in", anchor=False)
