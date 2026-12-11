@@ -189,7 +189,7 @@ def test_log_logistic_fit_recovers_known_parameters():
     assert fit.r2 > 0.999
     assert fit.t10 == pytest.approx(fit.t50 * (1 / 9) ** (1 / fit.b), rel=1e-9)
     assert fit.uniformity == pytest.approx(fit.t90 - fit.t10)
-    assert fit_log_logistic(counts[:3], "2024-03-01", sown) is None  # too few counts
+    assert fit_log_logistic(counts[:4], "2024-03-01", sown) is None  # too few counts
 
 
 def test_log_logistic_fit_with_noise_is_close():

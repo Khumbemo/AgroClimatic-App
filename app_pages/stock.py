@@ -1,5 +1,5 @@
 import math
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -32,6 +32,15 @@ target = c[0].number_input(
 )
 horizon = c[1].selectbox("Project ahead", [30, 60, 90], format_func=lambda d: f"{d} days", key="st-horizon")
 
+
+def reach_text(est) -> str:
+    if est.days == 0:
+        return "reached"
+    if not est.date:
+        return "not growing"
+    return f"{est.date} (past: measure again)" if est.date < today else est.date
+
+
 active = sorted((b for b in batches if b["status"] != "outplanted"), key=lambda b: b["batchNumber"])
 rows, live_now, live_then, ready_soon = [], 0, 0, 0
 for b in active:
@@ -40,7 +49,8 @@ for b in active:
     if st_.live is not None:
         live_now += st_.live
         live_then += st_.projected(horizon) or 0
-    if est and est.date and est.date <= today:
+    by = (date.fromisoformat(today) + timedelta(days=horizon)).isoformat()
+    if est and (est.days == 0 or (est.date and today <= est.date <= by)):
         ready_soon += 1
     rows.append(
         {
@@ -56,9 +66,7 @@ for b in active:
             f"Live in {horizon} d": st_.projected(horizon),
             "Height (cm)": est.height if est else None,
             "RGR (d⁻¹)": round(est.rgr, 4) if est else None,
-            "Reaches target": ("reached" if est.days == 0 else est.date if est.date else "not growing")
-            if est
-            else None,
+            "Reaches target": None if not est else reach_text(est),
         }
     )
 m = row(3)
@@ -66,7 +74,11 @@ m[0].metric("Live seedlings", f"{live_now:,}", help="Germinated − recorded dea
 m[1].metric(
     f"Expected in {horizon} days", f"{live_then:,}", help="If each batch's death rate of the last 30 days continues"
 )
-m[2].metric("Batches at target height", ready_soon, help=f"Estimated from growth records; target {target:g} cm")
+m[2].metric(
+    f"Ready within {horizon} days",
+    ready_soon,
+    help=f"Measured at or above {target:g} cm, or estimated to reach it within {horizon} days",
+)
 if rows:
     df = pd.DataFrame(rows)
     ints = ["Germinated", "Deaths", "Live now", f"Live in {horizon} d"]

@@ -84,7 +84,9 @@ if t50 is not None:
             "counts that cover the rise and the plateau; trust them less while germination is still climbing."
         )
     else:
-        st.caption("A germination curve is fitted once there are at least four counts after sowing.")
+        st.caption(
+            "A germination curve is fitted once there are at least five counts after sowing (three parameters need spare points to estimate their error)."
+        )
 
 with st.form("new-count", clear_on_submit=True):
     st.markdown(f"**New count · {batch['batchNumber']}**")

@@ -72,10 +72,10 @@ class CurveFit:
 
 
 def fit_log_logistic(counts: list[dict], sowing_date: str, seeds_sown: int) -> CurveFit | None:
-    """Fit to cumulative % of seeds sown; needs at least four counts after sowing."""
+    """Fit to cumulative % of seeds sown; needs at least five counts after sowing (two residual degrees of freedom)."""
     t, cum = _cumulative(counts, sowing_date)
     pts = [(ti, c / seeds_sown * 100) for ti, c in zip(t, cum, strict=True) if ti > 0]
-    if seeds_sown <= 0 or len(pts) < 4 or pts[-1][1] <= 0:
+    if seeds_sown <= 0 or len(pts) < 5 or pts[-1][1] <= 0:
         return None
     x, y = np.array([p[0] for p in pts]), np.array([p[1] for p in pts])
     final = y[-1]
