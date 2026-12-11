@@ -1,0 +1,11 @@
+.git
+.github
+.pytest_cache
+.ruff_cache
+**/__pycache__
+data/
+*.db
+*.db-*
+.streamlit/secrets.toml
+.env
+tests/
