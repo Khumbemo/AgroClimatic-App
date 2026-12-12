@@ -29,6 +29,23 @@ Add secrets (below) under the app's **Settings → Secrets**.
 Its disk is temporary: a SQLite database there is reset whenever the app restarts or
 redeploys. For permanent storage, connect a free PostgreSQL database (next section).
 
+### Docker
+
+```bash
+docker build -t agroclimatic .
+docker run -p 8501:8501 -v agro-data:/app/data \
+  -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='a long password' agroclimatic
+```
+
+Open http://localhost:8501. To use it from a phone on the same Wi-Fi, open
+`http://<the computer's local IP>:8501` (for example `http://192.168.1.20:8501`; allow port 8501
+through the computer's firewall if asked). Records stay in the `agro-data` volume between runs.
+Pass secrets with `-e` or `--env-file`; they are never baked into the image.
+
+The same image runs on container hosts that build from GitHub, such as Render (create a
+**Web Service** from this repository; it detects the Dockerfile and sets `PORT`). Free tiers
+usually have temporary disks, so use `DATABASE_URL` for permanent records.
+
 ### Permanent storage (free PostgreSQL)
 
 1. Create a free database. **Neon** (https://neon.com): sign up, create a project, then copy
