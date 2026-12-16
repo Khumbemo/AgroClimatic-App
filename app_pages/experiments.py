@@ -41,7 +41,6 @@ def sig(v, d=4):
 
 with st.expander(
     "New experiment",
-    icon=":material/add:",
     expanded=st.session_state.pop("exp-open", False) or not s.count("experiments"),
 ):
     if ai_enabled():
@@ -49,7 +48,7 @@ with st.expander(
         prompt = c[0].text_input(
             "Describe the trial (AI suggestion)", placeholder="Compare 3 substrates on Pinus seedling growth"
         )
-        if c[1].button("Suggest", icon=":material/auto_awesome:") and prompt.strip():
+        if c[1].button("Suggest") and prompt.strip():
             with st.spinner("Asking Gemini…"):
                 try:
                     r = suggest_design(prompt)
@@ -114,7 +113,7 @@ with st.expander(
         help="Show T1, T2 … on the field map so people recording data don't see treatment names.",
         key="exp-blind",
     )
-    if st.button("Create and randomise", type="primary", icon=":material/shuffle:"):
+    if st.button("Create and randomise", type="primary"):
         problem = None if name.strip() else "Enter an experiment name."
         problem = problem or design_problem(design, treatments, reps, subs if two_factor else ())
         if problem:
@@ -148,7 +147,7 @@ with st.expander(
                 st.session_state["exp-pick"] = created["id"]  # show the new experiment
                 st.rerun()
 
-with st.expander("How many replicates do I need?", icon=":material/calculate:"):
+with st.expander("How many replicates do I need?"):
     replicate_planner()
 
 
@@ -190,7 +189,6 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
         st.warning(
             f"The A × B interaction is significant (p {fmt_p(inter.p)}), so the effect of one factor depends "
             "on the other. Interpret main-effect means with care.",
-            icon=":material/warning:",
         )
 
     for comp in result.comparisons:
@@ -258,11 +256,10 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
         ),
     ]:
         if r is None:
-            st.markdown(f":material/remove: **{name}** — not enough data to test.")
+            st.markdown(f"**{name}**: not enough data to test.")
         else:
-            icon = ":material/check_circle:" if r.p >= 0.05 else ":material/warning:"
             st.markdown(
-                f"{icon} **{name}** ({test} {sym} = {r.statistic:.3f}, p = {fmt_p(r.p)}): {ok if r.p >= 0.05 else bad}."
+                f"**{name}** ({test} {sym} = {r.statistic:.3f}, p = {fmt_p(r.p)}): {ok if r.p >= 0.05 else bad}."
             )
     res = np.asarray(result.residuals)
     fitted = np.asarray(values_in_order) - res
@@ -320,7 +317,6 @@ experiments = sorted(s.list("experiments"), key=lambda e: e["createdAt"], revers
 if not experiments:
     st.info(
         "No experiments yet. Create a trial to get a randomised field map with blind treatment codes if needed.",
-        icon=":material/experiment:",
     )
     st.stop()
 
@@ -379,9 +375,8 @@ if legacy:
     st.warning(
         "This layout was made by an earlier version that randomised every design like an RCBD and ignored "
         "replicates. Re-randomise to get a correct layout before recording results.",
-        icon=":material/warning:",
     )
-    if st.button("Re-randomise", icon=":material/shuffle:"):
+    if st.button("Re-randomise"):
         if variables:
             st.error("This experiment already has recorded results; re-randomising would detach them from their plots.")
         else:
@@ -411,7 +406,7 @@ if legacy:
                 ):
                     st.rerun()
 
-map_tab, results_tab = st.tabs([":material/grid_view: Field map", ":material/bar_chart: Results and analysis"])
+map_tab, results_tab = st.tabs(["Field map", "Results and analysis"])
 
 with map_tab:
     plots = plots_of(exp)
@@ -457,7 +452,6 @@ with map_tab:
         ).to_csv(index=False),
         file_name=f"{exp['name']}-field-plan.csv",
         mime="text/csv",
-        icon=":material/download:",
     )
 
 with results_tab:
@@ -483,14 +477,12 @@ with results_tab:
             options,
             index=default_index,
             horizontal=True,
-            format_func=lambda o: "＋ New variable" if o == "New variable" else var_names[o],
+            format_func=lambda o: "+ New variable" if o == "New variable" else var_names[o],
             key=f"var-{exp_id}",
         )
         var = next((v for v in variables if v["id"] == choice), None)
 
-        with st.expander(
-            "Enter or edit values" if var else "Record results", expanded=var is None, icon=":material/edit:"
-        ):
+        with st.expander("Enter or edit values" if var else "Record results", expanded=var is None):
             c = row(2)
             vname = c[0].text_input(
                 "Variable", var["name"] if var else "", placeholder="Height at 90 days", key=f"vn-{exp_id}-{choice}"
@@ -540,7 +532,7 @@ with results_tab:
                     flash("Results saved.")
                     st.rerun()
             if var:
-                with c[1].popover("Delete variable", icon=":material/delete:"):
+                with c[1].popover("Delete variable"):
                     st.write(f"Delete “{var['name']}” and its {len(var['values'])} values?")
                     if st.button("Delete", type="primary", key=f"vd-{var['id']}"):
                         s.remove("trialVariables", var["id"])
@@ -568,7 +560,7 @@ with results_tab:
             try:
                 result = analyse(exp["designType"], obs_t)
             except AnalysisError as e:
-                st.info(str(e), icon=":material/info:")
+                st.info(str(e))
             unit = var.get("unit", "") if tf == "none" else "transformed"
             if result:
                 show_analysis(result, unit, level_label, [o["value"] for o in obs_t], tf)
@@ -579,22 +571,21 @@ with results_tab:
                         "replicates do I need?” to plan the next trial."
                     )
             others = [v for v in variables if v["id"] != var["id"]]
-            with st.expander("Rank-based test (no normality assumption)", icon=":material/format_list_numbered:"):
+            with st.expander("Rank-based test (no normality assumption)"):
                 rank_tests(exp, obs, level_label)
-            with st.expander("Adjust for a covariate (ANCOVA)", icon=":material/tune:"):
+            with st.expander("Adjust for a covariate (ANCOVA)"):
                 covariance(exp, var, others, level_label)
-            with st.expander("Relationship with another variable", icon=":material/scatter_plot:"):
+            with st.expander("Relationship with another variable"):
                 scatter_fit(exp, var, others)
             st.download_button(
                 "Download data and ANOVA (TSV)",
                 export_tsv(exp, var, result),
                 file_name=f"{exp['name']}-{var['name']}.tsv",
                 mime="text/tab-separated-values",
-                icon=":material/download:",
             )
 
 st.divider()
-with st.popover("Delete experiment", icon=":material/delete:"):
+with st.popover("Delete experiment"):
     st.write(
         f"Delete **{exp['name']}**, its layout"
         + (f" and {len(variables)} recorded variable{'s' if len(variables) > 1 else ''}" if variables else "")

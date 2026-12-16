@@ -9,7 +9,7 @@ s = store()
 idx = BatchIndex(s)
 header("Reports & labels", "Word and PDF reports for theses and records, and printable labels with QR codes.")
 
-reports_tab, labels_tab = st.tabs([":material/description: Reports", ":material/qr_code_2: Labels"])
+reports_tab, labels_tab = st.tabs(["Reports", "Labels"])
 
 with reports_tab:
     kind = st.radio(
@@ -32,7 +32,7 @@ with reports_tab:
     st.caption(
         "Reports include an automatically written Methods paragraph with the formulas, tests and references used."
     )
-    if st.button("Prepare report", type="primary", icon=":material/description:"):
+    if st.button("Prepare report", type="primary"):
         with st.spinner("Preparing…"):
             try:
                 rep = {
@@ -53,12 +53,9 @@ with reports_tab:
                 "Word (.docx)",
                 docx_bytes,
                 file_name=f"{stem}.docx",
-                icon=":material/download:",
                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             )
-            st.download_button(
-                "PDF", pdf_bytes, file_name=f"{stem}.pdf", mime="application/pdf", icon=":material/download:"
-            )
+            st.download_button("PDF", pdf_bytes, file_name=f"{stem}.pdf", mime="application/pdf")
 
 with labels_tab:
     st.caption(
@@ -78,7 +75,6 @@ with labels_tab:
             labels.plot_labels(exp, show),
             file_name=f"{exp['name']}-plot-labels.pdf",
             mime="application/pdf",
-            icon=":material/download:",
         )
     else:
         st.caption("No experiments yet.")
@@ -99,5 +95,4 @@ with labels_tab:
             labels.batch_labels(picked, species),
             file_name="batch-labels.pdf",
             mime="application/pdf",
-            icon=":material/download:",
         )

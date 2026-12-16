@@ -32,7 +32,7 @@ def lf(t):
     )
 
 
-leach_tab, mix_tab = st.tabs([":material/science: Leachate tests", ":material/layers: Substrate mixes"])
+leach_tab, mix_tab = st.tabs(["Leachate tests", "Substrate mixes"])
 
 with leach_tab:
     if tests:
@@ -70,7 +70,7 @@ with leach_tab:
             )
             fig.update_yaxes(rangemode="normal")
             charts.show(fig)
-    with st.expander("New leachate test", icon=":material/add:", expanded=not tests):
+    with st.expander("New leachate test", expanded=not tests):
         with st.form("leach", clear_on_submit=True):
             c = row(2)
             d = c[0].date_input("Date", today(), format="YYYY-MM-DD")
@@ -142,7 +142,7 @@ with mix_tab:
         "mixes",
         empty="No substrate mixes yet. Save mix recipes by volume share so batches can refer to them.",
     )
-    with st.expander("New substrate mix", icon=":material/add:", expanded=not mixes):
+    with st.expander("New substrate mix", expanded=not mixes):
         name = st.text_input("Mix name", placeholder="Standard conifer mix", key="mix-name")
         st.caption("Components by volume — edit the table; add or remove rows as needed.")
         comps = st.data_editor(

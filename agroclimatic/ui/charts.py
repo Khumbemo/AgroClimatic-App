@@ -11,12 +11,15 @@ from collections.abc import Sequence
 import plotly.graph_objects as go
 import streamlit as st
 
-# Categorical slots, in fixed order (validated palette; light / dark steps).
+# Categorical slots in fixed order: the Okabe–Ito colour-blind-safe palette (Okabe & Ito 2008;
+# Wong 2011, Nature Methods 8:441). On the dark theme the dark blue and black, which would vanish,
+# are swapped for sky blue and light grey; the other hues are the same in both themes.
 _SERIES = {
-    "light": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"],
-    "dark": ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
+    "light": ["#0072B2", "#D55E00", "#009E73", "#E69F00", "#CC79A7", "#56B4E9", "#000000", "#F0E442"],
+    "dark": ["#56B4E9", "#D55E00", "#009E73", "#E69F00", "#CC79A7", "#F0E442", "#D0D0D0", "#0072B2"],
 }
-_INK = {"light": ("#0b0b0b", "#52514e", "#e4e3df"), "dark": ("#ffffff", "#c3c2b7", "#3a3a37")}
+# (text, axis labels and error bars, gridlines)
+_INK = {"light": ("#111827", "#4b5563", "#e5e7eb"), "dark": ("#f3f4f6", "#9ca3af", "#374151")}
 
 
 def mode() -> str:
@@ -44,9 +47,24 @@ def _layout(fig: go.Figure, y_title: str, x_title: str = "", height: int = 300, 
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color=primary)),
     )
     fig.update_xaxes(
-        title=x_title or None, showgrid=False, linecolor=grid, ticks="outside", tickcolor=grid, automargin=True
+        title=x_title or None,
+        showgrid=False,
+        linecolor=secondary,
+        ticks="outside",
+        tickcolor=secondary,
+        automargin=True,
     )
-    fig.update_yaxes(title=y_title or None, gridcolor=grid, zeroline=False, rangemode="tozero", automargin=True)
+    fig.update_yaxes(
+        title=y_title or None,
+        gridcolor=grid,
+        showline=True,
+        linecolor=secondary,
+        ticks="outside",
+        tickcolor=secondary,
+        zeroline=False,
+        rangemode="tozero",
+        automargin=True,
+    )
     return fig
 
 
@@ -64,7 +82,7 @@ def bar(
             x=list(x),
             y=list(y),
             name=name,
-            marker=dict(color=series_color(color), cornerradius=4),
+            marker=dict(color=series_color(color), cornerradius=0),
             hovertemplate=hover + "<extra></extra>",
         )
     )
@@ -103,7 +121,7 @@ def means_with_se(
         go.Bar(
             x=list(levels),
             y=list(means),
-            marker=dict(color=series_color(0), cornerradius=4),
+            marker=dict(color=series_color(0), cornerradius=0),
             error_y=dict(type="data", array=list(se), color=_INK[mode()][1], thickness=1.5, width=4),
             text=list(letters),
             textposition="outside",
@@ -164,7 +182,7 @@ def hbar(labels: Sequence[str], values: Sequence[float], x_title: str, hover: st
             y=list(labels),
             x=list(values),
             orientation="h",
-            marker=dict(color=series_color(0), cornerradius=4),
+            marker=dict(color=series_color(0), cornerradius=0),
             text=[f"{v:g}" for v in values],
             textposition="outside",
             cliponaxis=False,

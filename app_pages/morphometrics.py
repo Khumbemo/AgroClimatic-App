@@ -28,7 +28,7 @@ items = s.list("growthMeasurements")
 header("Morphometrics", "Seedling height, root-collar diameter and biomass, with quality indices.")
 
 if not idx.batches:
-    st.info("Measurements belong to a sowing batch. Create a batch first.", icon=":material/potted_plant:")
+    st.info("Measurements belong to a sowing batch. Create a batch first.")
     st.stop()
 
 recent = by_date_desc(items)
@@ -91,7 +91,7 @@ if batch_id and len(series) >= 2:
 elif not batch_id and rows:
     st.caption("Select a batch to see its growth curves.")
 
-with st.expander("New measurement", icon=":material/add:", expanded=not items):
+with st.expander("New measurement", expanded=not items):
     with st.form("growth", clear_on_submit=True):
         # The form records against the batch chosen at the top of the page, so the two cannot differ.
         if batch_id:

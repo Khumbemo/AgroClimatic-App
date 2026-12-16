@@ -105,17 +105,16 @@ def batch_form(existing: dict | None) -> None:
 
 
 def detail(b: dict) -> None:
-    if st.button("All batches", icon=":material/arrow_back:"):
+    if st.button("All batches"):
         st.query_params.clear()
         st.rerun()
     header(b["batchNumber"], idx.species_name(b.get("speciesId")) or "Species not set")
     if b.get("needsReview"):
         st.warning(
             "Created from earlier records. Use **Edit** to add the species, sowing date and seeds sown.",
-            icon=":material/warning:",
         )
     if b.get("isExample"):
-        st.caption(":material/science: Example batch included with the app.")
+        st.caption("Example batch included with the app.")
 
     counts = sorted((c for c in s.list("germinationCounts") if c.get("batchId") == b["id"]), key=lambda c: c["date"])
     growth = sorted((g for g in s.list("growthMeasurements") if g.get("batchId") == b["id"]), key=lambda g: g["date"])
@@ -160,10 +159,8 @@ def detail(b: dict) -> None:
 
     with germ_tab:
         if not counts:
-            st.info("No germination counts for this batch yet.", icon=":material/info:")
-            st.page_link(
-                "app_pages/germination.py", label="Open the germination tracker", icon=":material/arrow_forward:"
-            )
+            st.info("No germination counts for this batch yet.")
+            st.page_link("app_pages/germination.py", label="Open the germination tracker")
         else:
             labels = [f"D{days_after_sowing(c['date'], sowing)}" if sowing else c["date"] for c in counts]
             mgt = mean_germination_time(counts, sowing) if sowing else None
@@ -191,8 +188,8 @@ def detail(b: dict) -> None:
 
     with growth_tab:
         if not growth:
-            st.info("No growth measurements for this batch yet.", icon=":material/info:")
-            st.page_link("app_pages/morphometrics.py", label="Open morphometrics", icon=":material/arrow_forward:")
+            st.info("No growth measurements for this batch yet.")
+            st.page_link("app_pages/morphometrics.py", label="Open morphometrics")
         else:
             with_mass = next((g for g in reversed(growth) if g.get("shootDryWeight") and g.get("rootDryWeight")), None)
             dqi = (
@@ -269,7 +266,6 @@ else:
         st.warning(
             f"{review} batch{'es were' if review > 1 else ' was'} created from earlier records. Open "
             f"{'each' if review > 1 else 'it'} to add the species, sowing date and seeds sown.",
-            icon=":material/warning:",
         )
     all_tab, new_tab = st.tabs(["All batches", "New batch"])
     with all_tab:
@@ -278,7 +274,6 @@ else:
             st.info(
                 "No batches yet. Add a sowing under **New batch**. Germination, growth and treatment records link "
                 "to batches.",
-                icon=":material/potted_plant:",
             )
         else:
             counts = s.list("germinationCounts")

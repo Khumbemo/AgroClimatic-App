@@ -41,7 +41,6 @@ if choice == CALCULATORS[0]:
     c[2].metric("Dew point", fmt(dew_point(t, rh), 1, "°C"))
     st.info(
         f"Guidance band: **{vpd_band(v).label}** (0.4–0.8 kPa propagation, 0.8–1.2 kPa optimal vegetative).",
-        icon=":material/eco:",
     )
     st.code("VPD = 0.61078·exp(17.27·T / (T + 237.3)) × (1 − RH/100)", language=None, wrap_lines=True)
 

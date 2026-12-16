@@ -163,7 +163,7 @@ def _require_account() -> None:
             return
     else:
         _write_cookie("", 0)
-    st.title(":material/potted_plant: AgroClimatic")
+    st.title("AgroClimatic")
     with st.form("login"):
         username = st.text_input("Username", autocomplete="username")
         entered = st.text_input("Password", type="password", autocomplete="current-password")
@@ -202,7 +202,7 @@ def require_password() -> None:
         return
     if signed_out:
         _write_cookie("", 0)
-    st.title(":material/potted_plant: AgroClimatic")
+    st.title("AgroClimatic")
     with st.form("login"):
         entered = st.text_input("Password", type="password")
         ok = st.form_submit_button("Sign in", type="primary")

@@ -45,10 +45,7 @@ with st.container(border=True):
     if reading:
         v = vpd(reading["tempMean"], reading["humidity"])
         band = vpd_band(v)
-        st.caption(
-            f"Latest reading · {reading['date']}"
-            + (" · :material/science: example data" if reading.get("isExample") else "")
-        )
+        st.caption(f"Latest reading · {reading['date']}" + (" · example data" if reading.get("isExample") else ""))
         c = row(4)
         c[0].metric(
             "Air temperature",
@@ -69,16 +66,11 @@ with st.container(border=True):
         c[3].metric("VPD", fmt(v, 2, "kPa"), help="Tetens equation at the daily mean temperature")
         if dli is not None:
             st.caption(f"Daily light integral {dli:.1f} mol m⁻² d⁻¹ over {reading['photoperiod']:g} h.")
-        icon = {
-            "water": ":material/water_drop:",
-            "leaf-light": ":material/eco:",
-            "leaf": ":material/check_circle:",
-            "warn": ":material/warning:",
-            "critical": ":material/error:",
-        }[band.tone]
-        bands = "0–0.4 low · 0.4–0.8 propagation · 0.8–1.2 optimal vegetative · 1.2–1.6 high · >1.6 stress (kPa)"
-        st.progress(min(v / 2.0, 1.0), text=f"{icon} VPD {v:.2f} kPa — **{band.label}**")
-        st.caption(bands)
+        st.markdown(f"VPD class: **{band.label}** ({v:.2f} kPa)")
+        st.caption(
+            "Classes (kPa): <0.4 low · 0.4–0.8 propagation · 0.8–1.2 optimal vegetative · 1.2–1.6 high · >1.6 stress. "
+            "Horticultural guidance ranges, not species-specific thresholds."
+        )
         last = date.fromisoformat(reading["date"])
         prev = last - timedelta(days=7)
         t_now, t_prev = (window_mean(climate, d, lambda r: r["tempMean"]) for d in (last, prev))
@@ -95,7 +87,7 @@ with st.container(border=True):
             c[1].metric("7-day mean VPD", fmt(v_now, 2, "kPa"), delta=f"{v_now - v_prev:+.2f} kPa", delta_color="off")
     else:
         st.write("Record a daily reading to see temperature, humidity, light and VPD here.")
-        st.page_link("app_pages/environment.py", label="Open environmental logs", icon=":material/arrow_forward:")
+        st.page_link("app_pages/environment.py", label="Open environmental logs")
 
 # --- Outdoor weather ---------------------------------------------------------
 if site and weather:
@@ -113,11 +105,9 @@ if site and weather:
                 )
         else:
             st.caption("No forecast for today stored; update it on the weather page.")
-        st.page_link("app_pages/weather.py", label="Open outdoor weather", icon=":material/arrow_forward:")
+        st.page_link("app_pages/weather.py", label="Open outdoor weather")
 elif not site:
-    st.caption(
-        ":material/partly_cloudy_day: Set the nursery location on the Outdoor weather page to see the forecast here."
-    )
+    st.caption("Set the nursery location on the Outdoor weather page to see the forecast here.")
 
 # --- Key figures -----------------------------------------------------------
 active = [b for b in batches if b["status"] != "outplanted"]
@@ -249,7 +239,7 @@ if low:
 with st.container(border=True):
     st.subheader("Needs attention", anchor=False)
     if not alerts:
-        st.success("Nothing flagged from your records.", icon=":material/check_circle:")
+        st.success("Nothing flagged from your records.")
     titles = {
         "app_pages/batches.py": "nursery batches",
         "app_pages/audit.py": "calibration log",
@@ -262,13 +252,13 @@ with st.container(border=True):
     }
     for level, text, page in alerts:
         # Text in markdown wraps on phones; link labels would be cut off.
-        st.markdown(f"{':material/error:' if level == 'critical' else ':material/warning:'} {text}")
-        st.page_link(page, label=f"Open {titles[page]}", icon=":material/arrow_forward:")
+        st.markdown(f"**{'Critical' if level == 'critical' else 'Warning'}.** {text}")
+        st.page_link(page, label=f"Open {titles[page]}")
 
 # --- Quick entry -----------------------------------------------------------
 st.subheader("Record", anchor=False)
 q = row(4)
-q[0].page_link("app_pages/germination.py", label="Germination count", icon=":material/eco:")
-q[1].page_link("app_pages/environment.py", label="Climate reading", icon=":material/thermostat:")
-q[2].page_link("app_pages/morphometrics.py", label="Growth measurement", icon=":material/straighten:")
-q[3].page_link("app_pages/batches.py", label="New batch", icon=":material/add:")
+q[0].page_link("app_pages/germination.py", label="Germination count")
+q[1].page_link("app_pages/environment.py", label="Climate reading")
+q[2].page_link("app_pages/morphometrics.py", label="Growth measurement")
+q[3].page_link("app_pages/batches.py", label="New batch")

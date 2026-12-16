@@ -14,7 +14,6 @@ st.download_button(
     importer.template(collection),
     file_name=f"agroclimatic-{collection}-template.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    icon=":material/download:",
     help="The 'Data' sheet has the column headings; the 'Guide' sheet says what each column takes.",
 )
 st.caption(
@@ -59,7 +58,7 @@ if preview.valid:
     )
     skip = st.checkbox("Skip rows identical to existing records", value=True, disabled=not dups)
     n = len(preview.valid) - (len(dups) if skip else 0)
-    if st.button(f"Import {n} row{'s' if n != 1 else ''}", type="primary", disabled=n == 0, icon=":material/upload:"):
+    if st.button(f"Import {n} row{'s' if n != 1 else ''}", type="primary", disabled=n == 0):
         added = importer.commit(preview, s, skip_duplicates=skip)
         st.session_state.pop(f"imp-file-{collection}", None)
         flash(f"Imported {added} {COLLECTION_LABELS[collection].lower()}.")

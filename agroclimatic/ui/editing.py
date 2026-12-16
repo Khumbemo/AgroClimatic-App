@@ -78,7 +78,7 @@ def edit_form(store: Store, collection: str, record: dict, key: str) -> bool:
             with st.container(horizontal=True, gap="medium"):
                 for f in specs[i : i + 3]:
                     values[f.name] = _widget(store, f, record.get(f.name), f"ed-{key}-{record['id']}-{f.name}")
-        submitted = st.form_submit_button("Save changes", type="primary", icon=":material/save:")
+        submitted = st.form_submit_button("Save changes", type="primary")
     if not submitted:
         return False
     patch = {

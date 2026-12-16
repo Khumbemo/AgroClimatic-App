@@ -31,10 +31,8 @@ if st.session_state.get("survey-method") not in method_keys:
     st.session_state["survey-method"] = "random_quadrats"
 opened_from_guide = st.session_state.pop("survey-open", False)
 
-with st.expander("New survey", icon=":material/add:", expanded=opened_from_guide or not s.count("surveys")):
-    st.page_link(
-        "app_pages/method_guide.py", label="Not sure which method? Open the method guide", icon=":material/help:"
-    )
+with st.expander("New survey", expanded=opened_from_guide or not s.count("surveys")):
+    st.page_link("app_pages/method_guide.py", label="Not sure which method? Open the method guide")
     method = st.selectbox("Sampling method", method_keys, format_func=METHODS.get, key="survey-method")
     c = row(3)
     name = c[0].text_input("Survey name", placeholder="Compartment 12 tree survey", key="sv-name")
@@ -94,7 +92,7 @@ with st.expander("New survey", icon=":material/add:", expanded=opened_from_guide
         value=st.session_state.setdefault("sv-seed", new_seed()),
         help="The same seed and settings always give the same layout.",
     )
-    if st.button("Create layout", type="primary", icon=":material/shuffle:"):
+    if st.button("Create layout", type="primary"):
         params = {k: float(v) for k, v in p.items()}
         try:
             units = build_layout(method, width, length, params, int(seed))
@@ -129,7 +127,7 @@ with st.expander("New survey", icon=":material/add:", expanded=opened_from_guide
 
 surveys = sorted(s.list("surveys"), key=lambda x: x["createdAt"], reverse=True)
 if not surveys:
-    st.info("No surveys yet. Create one above.", icon=":material/info:")
+    st.info("No surveys yet. Create one above.")
     st.stop()
 
 ids = [x["id"] for x in surveys]
@@ -157,9 +155,7 @@ st.caption(
 )
 example_note([sv])
 
-layout_tab, data_tab, analysis_tab = st.tabs(
-    [":material/map: Layout", ":material/edit_note: Field data", ":material/bar_chart: Analysis"]
-)
+layout_tab, data_tab, analysis_tab = st.tabs(["Layout", "Field data", "Analysis"])
 
 # ---------------------------------------------------------------------------
 # Layout
@@ -191,7 +187,6 @@ with layout_tab:
         table.to_csv(index=False),
         file_name=f"{sv['name']}-layout.csv",
         mime="text/csv",
-        icon=":material/download:",
     )
 
 # ---------------------------------------------------------------------------
@@ -277,7 +272,6 @@ with data_tab:
             "These names differ only in capital letters and are counted as different species: "
             + "; ".join(" / ".join(g) for g in variants)
             + ". Correct them in the table if they are the same species.",
-            icon=":material/warning:",
         )
 
 # ---------------------------------------------------------------------------
@@ -316,7 +310,6 @@ with analysis_tab:
     if variants:
         st.warning(
             "Some species names differ only in capital letters and are analysed as separate species (see Field data).",
-            icon=":material/warning:",
         )
     try:
         if m in QUADRAT_METHODS:
@@ -375,7 +368,6 @@ with analysis_tab:
                 table.to_csv(index=False),
                 file_name=f"{sv['name']}-ivi.csv",
                 mime="text/csv",
-                icon=":material/download:",
             )
             top = r.species[:15]
             st.markdown("**Importance Value Index**")
@@ -452,7 +444,6 @@ with analysis_tab:
                 table.to_csv(index=False),
                 file_name=f"{sv['name']}-pcq.csv",
                 mime="text/csv",
-                icon=":material/download:",
             )
             st.markdown("**Importance Value Index**")
             charts.show(
@@ -496,10 +487,10 @@ with analysis_tab:
             diversity_metrics(veg.diversity(x.cover_pct for x in cover), None)
             st.caption("Diversity indices here use cover instead of counts (Margalef needs counts).")
     except veg.SurveyError as e:
-        st.info(str(e), icon=":material/info:")
+        st.info(str(e))
 
 st.divider()
-with st.popover("Delete survey", icon=":material/delete:"):
+with st.popover("Delete survey"):
     st.write(f"Delete **{sv['name']}**, its layout and {len(sv['observations'])} field records?")
     if st.button("Delete", type="primary", key=f"del-{sid}"):
         s.remove("surveys", sid)

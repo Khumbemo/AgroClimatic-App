@@ -7,9 +7,7 @@ s = store()
 species = sorted(s.list("species"), key=lambda x: x["botanicalName"])
 header("Species database", "Taxonomy and seed storage behaviour.")
 
-query = st.text_input(
-    "Search", placeholder="Binomial, common name or family", label_visibility="collapsed", icon=":material/search:"
-)
+query = st.text_input("Search", placeholder="Binomial, common name or family", label_visibility="collapsed")
 q = query.strip().lower()
 shown = [
     x for x in species if not q or any(q in (x.get(f) or "").lower() for f in ("botanicalName", "commonName", "family"))
@@ -45,7 +43,7 @@ else:
         "killed by drying; intermediate and sub-orthodox lie between (Roberts 1973; Hong & Ellis 1996)."
     )
 
-with st.expander("Add species", icon=":material/add:"):
+with st.expander("Add species"):
     with st.form("new-species", clear_on_submit=True):
         name = st.text_input("Botanical name", placeholder="Quercus semecarpifolia")
         c = row(3)

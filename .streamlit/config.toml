@@ -1,20 +1,36 @@
+# Plain, neutral theme for a measurement and analysis tool: white or near-black background,
+# grey borders on every input, one restrained blue accent, no decorative icons.
 [theme]
-primaryColor = "#15803d"
+primaryColor = "#1e4d72"
 font = "sans-serif"
+headingFont = "sans-serif"
 codeFont = "monospace"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontWeight = 500
 baseRadius = "small"
+buttonRadius = "small"
+showWidgetBorder = true
+linkUnderline = false
 
 [theme.light]
-primaryColor = "#15803d"
-backgroundColor = "#fbfcfa"
-secondaryBackgroundColor = "#eef3ec"
-textColor = "#1a2b1f"
+primaryColor = "#1e4d72"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5f7"
+textColor = "#1b2330"
+borderColor = "#d0d5dc"
+dataframeBorderColor = "#d0d5dc"
+dataframeHeaderBackgroundColor = "#eef1f4"
+linkColor = "#1e4d72"
 
 [theme.dark]
-primaryColor = "#4ade80"
-backgroundColor = "#0f1712"
-secondaryBackgroundColor = "#18241c"
-textColor = "#e6efe8"
+primaryColor = "#7fb3e0"
+backgroundColor = "#111418"
+secondaryBackgroundColor = "#1a1f26"
+textColor = "#e4e7eb"
+borderColor = "#2e353f"
+dataframeBorderColor = "#2e353f"
+dataframeHeaderBackgroundColor = "#1a1f26"
+linkColor = "#7fb3e0"
 
 [server]
 headless = true

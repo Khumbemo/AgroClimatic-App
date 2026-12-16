@@ -22,7 +22,7 @@ from reportlab.platypus import Table as PdfTable
 
 from .model import Bullets, Figure, Heading, Para, Report, Table, cell
 
-GREEN = (0x15, 0x80, 0x3D)
+ACCENT = (30, 77, 114)  # heading colour, same blue as the app accent (#1e4d72)
 FOOTER = "AgroClimatic · generated {date}"
 
 
@@ -42,7 +42,7 @@ def render_docx(report: Report) -> bytes:
         s.footer.paragraphs[0].text = FOOTER.format(date=date.today().isoformat())
     t = doc.add_heading(report.title, level=0)
     for run in t.runs:
-        run.font.color.rgb = RGBColor(*GREEN)
+        run.font.color.rgb = RGBColor(*ACCENT)
     if report.subtitle:
         doc.add_paragraph(report.subtitle).runs[0].italic = True
     for b in report.blocks:
@@ -114,11 +114,11 @@ def _col_widths(table: Table, width: float) -> list[float]:
 def render_pdf(report: Report) -> bytes:
     _register_fonts()
     ss = getSampleStyleSheet()
-    green = colors.Color(*(c / 255 for c in GREEN))
+    accent = colors.Color(*(c / 255 for c in ACCENT))
     st = {
-        "title": ParagraphStyle("t", parent=ss["Title"], fontName=_FONT + "-Bold", textColor=green, alignment=0),
+        "title": ParagraphStyle("t", parent=ss["Title"], fontName=_FONT + "-Bold", textColor=accent, alignment=0),
         "sub": ParagraphStyle("s", parent=ss["Normal"], fontName=_FONT + "-Oblique", textColor=colors.grey),
-        "h1": ParagraphStyle("h1", parent=ss["Heading2"], fontName=_FONT + "-Bold", textColor=green, spaceBefore=10),
+        "h1": ParagraphStyle("h1", parent=ss["Heading2"], fontName=_FONT + "-Bold", textColor=accent, spaceBefore=10),
         "h2": ParagraphStyle("h2", parent=ss["Heading3"], fontName=_FONT + "-Bold"),
         "p": ParagraphStyle("p", parent=ss["Normal"], fontName=_FONT, fontSize=9.5, leading=13),
         "small": ParagraphStyle(
@@ -148,8 +148,8 @@ def render_pdf(report: Report) -> bytes:
             t.setStyle(
                 TableStyle(
                     [
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.Color(0.93, 0.95, 0.92)),
-                        ("LINEBELOW", (0, 0), (-1, 0), 0.6, green),
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.Color(0.93, 0.945, 0.957)),
+                        ("LINEBELOW", (0, 0), (-1, 0), 0.6, accent),
                         ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.Color(0.85, 0.85, 0.85)),
                         ("VALIGN", (0, 0), (-1, -1), "TOP"),
                         ("LEFTPADDING", (0, 0), (-1, -1), 3),

@@ -19,8 +19,8 @@ all_counts = s.list("germinationCounts")
 header("Germination tracker", "Daily emergence counts per batch, with standard germination indices.")
 
 if not idx.batches:
-    st.info("Germination counts belong to a sowing batch. Create a batch first.", icon=":material/potted_plant:")
-    st.page_link("app_pages/batches.py", label="Create a batch", icon=":material/add:")
+    st.info("Germination counts belong to a sowing batch. Create a batch first.")
+    st.page_link("app_pages/batches.py", label="Create a batch")
     st.stop()
 
 # Default to the batch with the most recent count, else the newest batch.
@@ -47,7 +47,6 @@ if not batch.get("seedsSown"):
 if not sowing:
     st.warning(
         "No sowing date on this batch, so timing indices can't be calculated. Add it on the batch page.",
-        icon=":material/warning:",
     )
 
 total = sum(c["count"] for c in counts)
@@ -135,7 +134,7 @@ if counts:
         else:
             st.caption("Needs seeds sown.")
     if ai_enabled():
-        if st.button("Interpret with AI", icon=":material/auto_awesome:"):
+        if st.button("Interpret with AI"):
             with st.spinner("Asking Gemini…"):
                 daily = ", ".join(f"{c['date']} +{c['count']}" for c in counts)
                 try:
@@ -164,5 +163,4 @@ if counts:
 else:
     st.info(
         "No counts for this batch yet. Count newly emerged seedlings at regular intervals (e.g. every 2–3 days).",
-        icon=":material/eco:",
     )

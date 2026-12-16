@@ -188,7 +188,7 @@ def save(action: Callable[[], object], success: str = "Saved") -> bool:
     except (ValueError, KeyError) as e:
         st.error(f"Not saved: {e}")
         return False
-    st.toast(success, icon=":material/check_circle:")
+    st.toast(success)
     return True
 
 
@@ -200,7 +200,7 @@ def flash(message: str) -> None:
 def show_flash() -> None:
     msg = st.session_state.pop("_flash", None)
     if msg:
-        st.success(msg, icon=":material/check_circle:")
+        st.success(msg)
 
 
 def record_table(
@@ -217,7 +217,7 @@ def record_table(
     `columns` maps a table heading to a field name or to (callable(row) -> value).
     """
     if not rows:
-        st.info(empty, icon=":material/info:")
+        st.info(empty)
         return
     data = []
     for r in rows:
@@ -241,7 +241,6 @@ def record_table(
         c1, c2 = st.columns([3, 1], vertical_alignment="center")
         c1.warning(
             f"Delete {len(selected)} selected record{'s' if len(selected) > 1 else ''}? This can't be undone.",
-            icon=":material/delete:",
         )
         if c2.button("Delete", type="primary", key=f"{key}-delete"):
             s = store()
@@ -254,7 +253,7 @@ def record_table(
 
             record = store().get(collection, selected[0])
             if record:
-                with st.expander("Edit the selected record", icon=":material/edit:", expanded=True):
+                with st.expander("Edit the selected record", expanded=True):
                     if edit_form(store(), collection, record, key):
                         flash("Changes saved.")
                         st.rerun()
@@ -303,7 +302,7 @@ def header(title: str, subtitle: str | None = None) -> None:
 def example_note(rows: Iterable[dict]) -> None:
     if any(r.get("isExample") for r in rows):
         st.caption(
-            ":material/science: Some records are examples included with the app. "
+            "Some records are examples included with the app. "
             "Remove them all in Settings when you start real recording."
         )
 

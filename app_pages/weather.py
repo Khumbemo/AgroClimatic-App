@@ -40,12 +40,11 @@ def refresh(site: Site) -> None:
 # --- Site ------------------------------------------------------------------
 with st.expander(
     f"Site: {site.name} ({site.latitude:.3f}, {site.longitude:.3f})" if site else "Set the nursery location",
-    icon=":material/location_on:",
     expanded=site is None,
 ):
     c = row(2, align="bottom")
     query = c[0].text_input("Search for a place", placeholder="Kohima", key="wx-q")
-    if c[1].button("Search", icon=":material/search:") and query:
+    if c[1].button("Search") and query:
         try:
             st.session_state["wx-results"] = search_places(query)
         except WeatherError as e:
@@ -91,25 +90,25 @@ with st.expander(
                 refresh(get_site(s))
 
 if not site:
-    st.info("Set the nursery location to load its weather. No account or key is needed.", icon=":material/cloud:")
+    st.info("Set the nursery location to load its weather. No account or key is needed.")
     st.stop()
 
 days = sorted(s.list("weatherDays"), key=lambda d: d["date"])
 updated = (s.get_meta("weather-updated") or "|").split("|")
 today = updated[1] or date.today().isoformat()
 c = row(2, align="center")
-if c[0].button("Update weather", type="primary", icon=":material/refresh:"):
+if c[0].button("Update weather", type="primary"):
     refresh(site)
 c[1].caption(f"Last updated {updated[0]}" if updated[0] else "Not updated yet")
 if not days:
-    st.info("Press “Update weather” to load the last three months and the coming week.", icon=":material/cloud:")
+    st.info("Press “Update weather” to load the last three months and the coming week.")
     st.stop()
 if updated[0] and updated[0] < date.today().isoformat():
-    st.caption(":material/schedule: The forecast below is from the last update; update for the latest.")
+    st.caption("The forecast below is from the last update; update for the latest.")
 
 # --- Alerts ----------------------------------------------------------------
 for a in alerts(days, today):
-    (st.error if a.level == "critical" else st.warning)(a.text, icon=":material/warning:")
+    (st.error if a.level == "critical" else st.warning)(a.text)
 
 # --- Today and the week ahead ---------------------------------------------
 now = next((d for d in days if d["date"] == today), days[-1])
@@ -156,7 +155,7 @@ if bal:
     rain, et0, n = bal
     deficit = et0 - rain
     st.markdown(
-        f":material/water_drop: Last {n} days: rain {rain:.0f} mm, reference evapotranspiration ET₀ {et0:.0f} mm → "
+        f"Last {n} days: rain {rain:.0f} mm, reference evapotranspiration ET₀ {et0:.0f} mm → "
         + (
             f"**deficit {deficit:.0f} mm**; outdoor beds need irrigation."
             if deficit > 0
@@ -194,7 +193,7 @@ if len(past) >= 2:
 else:
     st.caption("Not enough days in this period; load history below.")
 
-with st.expander("Load past weather (ERA5 archive)", icon=":material/history:"):
+with st.expander("Load past weather (ERA5 archive)"):
     st.caption(
         "Reanalysis from 1940 to about five days ago, for matching weather to past trials or sowings. Large ranges "
         "take a few seconds."
@@ -241,7 +240,6 @@ st.download_button(
     ).to_csv(index=False),
     file_name=f"weather-{site.name}.csv",
     mime="text/csv",
-    icon=":material/download:",
 )
 st.caption(
     "Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0): modelled for a grid cell of about 1–25 km "

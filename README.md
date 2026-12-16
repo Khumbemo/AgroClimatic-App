@@ -86,10 +86,10 @@ Environment variables, or `.streamlit/secrets.toml` (template: `.streamlit/secre
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app) |
 | `AUTH_SECRET` | Optional key for signing sign-in cookies (default: derived from `ADMIN_PASSWORD`) |
 | `APP_PASSWORD` | Optional shared password for the whole app. A browser stays signed in for 30 days (signed cookie; changing the password signs everyone out); Settings has a Sign out button |
-| `GEMINI_API_KEY` | Optional. Enables AgroBot open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
+| `GEMINI_API_KEY` | Optional. Enables open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
 | `GEMINI_MODEL` | Default `gemini-flash-latest` |
 
-Without a Gemini key, AgroBot answers from your records and a small built-in reference.
+Without a Gemini key, the research assistant answers from your records and a small built-in reference.
 
 ## Structure
 
@@ -107,7 +107,7 @@ agroclimatic/
   data/store.py            SQLite storage; every write is validated first
   data/backup.py           JSON backup and restore
   data/seed.py             reference species and example records
-  services/                Gemini client; record summaries for AgroBot
+  services/                Gemini client; record summaries for the research assistant
   ui/                      shared Streamlit helpers and chart styling
 tests/                     pytest suite
 scripts/                   generators for the SciPy / statsmodels reference values

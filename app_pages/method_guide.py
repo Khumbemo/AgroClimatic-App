@@ -67,7 +67,7 @@ with st.container(border=True):
         "experiment": "Set up this experiment",
         "germination": "Open the germination tracker",
     }[rec.tool]
-    if st.button(label, type="primary", icon=":material/arrow_forward:"):
+    if st.button(label, type="primary"):
         if rec.tool == "survey":
             st.session_state["survey-method"] = rec.method
             st.session_state["survey-open"] = True

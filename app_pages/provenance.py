@@ -44,7 +44,7 @@ record_table(
     "elevation and number of mother trees for each seed lot.",
 )
 
-with st.expander("New provenance record", icon=":material/add:", expanded=not records):
+with st.expander("New provenance record", expanded=not records):
     with st.form("prov", clear_on_submit=True):
         c = row(2)
         with c[0]:

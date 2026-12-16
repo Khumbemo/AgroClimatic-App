@@ -24,7 +24,7 @@ all_events = s.list("mortalityEvents")
 header("Mortality diagnostics", "Seedling losses by cause and survival per batch.")
 
 if not idx.batches:
-    st.info("Mortality is recorded against a sowing batch. Create a batch first.", icon=":material/potted_plant:")
+    st.info("Mortality is recorded against a sowing batch. Create a batch first.")
     st.stop()
 
 recent = by_date_desc(all_events)
@@ -56,7 +56,7 @@ m[1].metric("Deaths", f"{dead} seedlings")
 top = by_cause.most_common(1)
 m[2].metric("Main cause", top[0][0].split(" (")[0] if top else "—", help=f"{top[0][1]} of {dead}" if top else None)
 if survival is not None and survival < 80:
-    st.warning("Survival is below 80 %.", icon=":material/warning:")
+    st.warning("Survival is below 80 %.")
 
 if by_cause:
     st.markdown("**Losses by cause** (% of recorded deaths)")

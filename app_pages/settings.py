@@ -23,10 +23,9 @@ if s.backend == "SQLite":
         "On hosts with temporary disks, such as Streamlit Community Cloud, this file is reset when the app restarts. "
         "Keep regular backups, or connect a free PostgreSQL database (Supabase or Neon) by setting DATABASE_URL in "
         "the app's secrets; see the README. Restore a backup there to move your records.",
-        icon=":material/cloud_off:",
     )
 else:
-    st.caption(":material/cloud_done: Permanent storage. Backups are still useful before large changes.")
+    st.caption("Permanent storage. Backups are still useful before large changes.")
 counts = {c: s.count(c) for c in COLLECTIONS}
 st.caption(f"{sum(counts.values())} records in {sum(1 for n in counts.values() if n)} collections.")
 
@@ -37,7 +36,6 @@ with c[0]:
         json.dumps(export_backup(s), ensure_ascii=False, indent=2),
         file_name=f"agroclimatic-backup-{date.today().isoformat()}.json",
         mime="application/json",
-        icon=":material/download:",
         type="primary",
     )
 with c[1]:
@@ -47,7 +45,7 @@ with c[1]:
         help="Adds or updates records by id; records not in the file are kept. Backups from the "
         "earlier web/Android version of AgroClimatic are accepted.",
     )
-if upload is not None and st.button("Restore this file", icon=":material/upload:"):
+if upload is not None and st.button("Restore this file"):
     try:
         report = restore_backup(s, json.loads(upload.getvalue().decode("utf-8")))
     except json.JSONDecodeError:
@@ -66,7 +64,7 @@ st.subheader("Example records", anchor=False)
 n_examples = sum(1 for col in COLLECTIONS for r in s.list(col) if r.get("isExample"))
 if n_examples:
     st.write(f"{n_examples} example records are included so every tool can be explored.")
-    with st.popover("Remove example records", icon=":material/delete:"):
+    with st.popover("Remove example records"):
         st.write("Delete every record marked as an example? Your own records are kept.")
         if st.button("Remove", type="primary"):
             flash(f"Removed {remove_examples(s)} example records.")
@@ -78,7 +76,7 @@ else:
         flash("Example records loaded.")
         st.rerun()
 
-st.subheader("AgroBot", anchor=False)
+st.subheader("Research assistant", anchor=False)
 st.write(
     f"Connected to Google Gemini (`{model()}`). Questions include a summary of your records."
     if ai_enabled()
@@ -97,7 +95,7 @@ if accounts_enabled() and user:
         f"Signed in as **{user['username']}** ({user['role']}) · workspace "
         + ("shared with the administrator" if user["workspace"] == DEFAULT_WORKSPACE else f"`{user['workspace']}`")
     )
-    with st.expander("Change my password", icon=":material/key:"):
+    with st.expander("Change my password"):
         with st.form("pw-change", clear_on_submit=True):
             old = st.text_input("Current password", type="password", autocomplete="current-password")
             new = st.text_input("New password", type="password", autocomplete="new-password")
@@ -134,7 +132,7 @@ if accounts_enabled() and user:
             ],
             hide_index=True,
         )
-        with st.expander("Add a user", icon=":material/person_add:"):
+        with st.expander("Add a user"):
             with st.form("user-add", clear_on_submit=True):
                 c = row(2)
                 name = c[0].text_input("Username", placeholder="asha")
@@ -161,7 +159,7 @@ if accounts_enabled() and user:
                         st.rerun()
         others = [u["username"] for u in users if u["username"] != user["username"]]
         if others:
-            with st.expander("Reset a password or remove a user", icon=":material/manage_accounts:"):
+            with st.expander("Reset a password or remove a user"):
                 who = st.selectbox("User", others)
                 with st.form("user-reset", clear_on_submit=True):
                     pw = st.text_input("New password", type="password", autocomplete="new-password")
@@ -173,7 +171,7 @@ if accounts_enabled() and user:
                         else:
                             flash(f"New password set for {who}; their other sign-ins end.")
                             st.rerun()
-                with st.popover("Remove user", icon=":material/person_remove:"):
+                with st.popover("Remove user"):
                     st.write(
                         f"Remove **{who}**? Their sign-in stops working. Records they entered stay in the workspace."
                     )
@@ -189,7 +187,7 @@ if accounts_enabled() and user:
 if password_enabled():
     st.subheader("Sign-in", anchor=False)
     st.write("This browser stays signed in for 30 days. Sign out on shared or public computers.")
-    if st.button("Sign out", icon=":material/logout:"):
+    if st.button("Sign out"):
         sign_out()
 
 st.subheader("About", anchor=False)

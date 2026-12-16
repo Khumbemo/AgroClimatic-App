@@ -1,4 +1,4 @@
-"""Facts about the user's nursery for AgroBot, built only from their records."""
+"""Facts about the user's nursery for the research assistant, built only from their records."""
 
 from __future__ import annotations
 
@@ -140,11 +140,16 @@ def offline_answer(query: str, s: Snapshot) -> str:
     lot = next((x for x in s.seed_lots if x["lotNumber"].lower() in q), None)
     if lot:
         nr = "not recorded"
+
+        def value(key: str, unit: str) -> str:
+            v = lot.get(key)
+            return nr if v is None else f"{_q(v)} {unit}"  # no unit after a missing value
+
         return (
             f"### Seed lot {lot['lotNumber']}\n- *{s.species_name(lot.get('speciesId'))}*\n"
-            f"- Stock: {_q(lot.get('stockKg')).replace('?', nr)} kg\n"
-            f"- Moisture content: {_q(lot.get('moistureContentPct')).replace('?', nr)} %\n"
-            f"- Viability: {_q(lot.get('viabilityPct')).replace('?', nr)} %\n"
+            f"- Stock: {value('stockKg', 'kg')}\n"
+            f"- Moisture content: {value('moistureContentPct', '%')}\n"
+            f"- Viability: {value('viabilityPct', '%')}\n"
             f"- Collected: {lot.get('collectionDate') or nr}"
         )
     for keys, answer in KNOWLEDGE:
