@@ -246,12 +246,15 @@ def _setup_form(store) -> None:
         pw2 = c[1].text_input("Repeat password", type="password", autocomplete="new-password")
         entered = st.text_input(
             "Setup code",
-            help="Printed once in the window where the app was started (Docker: run `docker logs` on the container).",
+            placeholder="XXXX-XXXX-XXXX",
+            help="Printed in the window where the app is running (Docker: `docker logs agroclimatic`).",
         )
         ok = st.form_submit_button("Create administrator", type="primary")
-    st.caption(
-        "The setup code is shown in the server's console or log, not on this page, so that only the person "
-        "running the app can create the administrator."
+    st.info(
+        "**Where to find the setup code.** It was just printed in the window where the app is running, on the "
+        "line *AgroClimatic first-start setup code*. With Docker, run `docker logs agroclimatic` (or the name you "
+        "gave the container). It is not shown on this page, so only the person running the app can create the "
+        "administrator. A new code is printed each time the app restarts."
     )
     if not ok:
         return
