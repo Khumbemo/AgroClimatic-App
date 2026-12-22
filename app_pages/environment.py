@@ -18,7 +18,7 @@ from agroclimatic.ui.common import (
 
 s = store()
 logs = by_date_desc(s.list("climateReadings"))
-header("Environmental logs", "Daily greenhouse climate: temperature, humidity, light and CO₂.")
+header("Greenhouse climate", "Daily greenhouse readings: temperature, humidity, light and CO₂, with VPD and DLI.")
 
 if logs:
     r = logs[0]

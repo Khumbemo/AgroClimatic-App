@@ -9,40 +9,44 @@ from agroclimatic.ui.auth import require_password  # noqa: E402
 require_password()
 
 P = "app_pages/"
+# Grouped by workflow: what the nursery holds, data recorded from it, growing conditions,
+# research design and analysis, then outputs and tools.
 pages = {
     "": [
-        st.Page(P + "home.py", title="Home", default=True),
+        st.Page(P + "home.py", title="Overview", default=True),
     ],
-    "Nursery records": [
+    "Nursery": [
         st.Page(P + "batches.py", title="Nursery batches"),
         st.Page(P + "seed_lots.py", title="Seed lots"),
         st.Page(P + "species.py", title="Species database"),
+        st.Page(P + "provenance.py", title="Provenance & lineage"),
         st.Page(P + "stock.py", title="Stock & forecasts"),
-    ],
-    "Measurements": [
-        st.Page(P + "environment.py", title="Environmental logs"),
-        st.Page(P + "weather.py", title="Outdoor weather"),
-        st.Page(P + "germination.py", title="Germination tracker"),
-        st.Page(P + "treatments.py", title="Treatment logs"),
-        st.Page(P + "irrigation.py", title="Irrigation log"),
-        st.Page(P + "morphometrics.py", title="Morphometrics"),
         st.Page(P + "spatial.py", title="Spatial mapping"),
     ],
-    "Research & QA": [
-        st.Page(P + "method_guide.py", title="Method guide"),
-        st.Page(P + "surveys.py", title="Field surveys"),
-        st.Page(P + "experiments.py", title="Experimental design"),
+    "Measurements": [
+        st.Page(P + "germination.py", title="Germination tracker"),
+        st.Page(P + "morphometrics.py", title="Growth & morphometrics"),
+        st.Page(P + "mortality.py", title="Survival & mortality"),
+        st.Page(P + "treatments.py", title="Treatment logs"),
+        st.Page(P + "irrigation.py", title="Irrigation log"),
         st.Page(P + "substrate.py", title="Substrate & nutrients"),
-        st.Page(P + "provenance.py", title="Provenance & lineage"),
-        st.Page(P + "mortality.py", title="Mortality diagnostics"),
-        st.Page(P + "audit.py", title="Data quality & audit"),
     ],
-    "Data": [
-        st.Page(P + "import_data.py", title="Import data"),
-        st.Page(P + "reports.py", title="Reports & labels"),
+    "Environment": [
+        st.Page(P + "environment.py", title="Greenhouse climate"),
+        st.Page(P + "weather.py", title="Outdoor weather"),
+        st.Page(P + "audit.py", title="Instrument calibration"),
     ],
-    "Assist": [
+    "Research & analysis": [
+        st.Page(P + "method_guide.py", title="Method guide"),
+        st.Page(P + "experiments.py", title="Experimental design"),
+        st.Page(P + "surveys.py", title="Field surveys"),
         st.Page(P + "calculators.py", title="Calculators"),
+    ],
+    "Reports & data": [
+        st.Page(P + "reports.py", title="Reports & labels"),
+        st.Page(P + "import_data.py", title="Import data"),
+    ],
+    "Help & settings": [
         st.Page(P + "agrobot.py", title="Research assistant"),
         st.Page(P + "settings.py", title="Settings"),
     ],

@@ -9,6 +9,7 @@ from agroclimatic.science.calculations import (
     mean_germination_time,
 )
 from agroclimatic.science.germination_curve import coolbear_t50, fit_log_logistic
+from agroclimatic.science.intervals import wilson
 from agroclimatic.services.ai import ai_enabled, interpret
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import BatchIndex, by_date_desc, fmt, header, iso, record_table, row, save, store, today
@@ -59,6 +60,12 @@ m[0].metric("Germination", fmt(gp, 1, "%"), help=f"Σn / N × 100 · {total} see
 m[1].metric("Energy (day 7)", fmt(ge, 1, "%"), help="% of seeds sown that germinated by day 7 after sowing")
 m[2].metric("Speed index", fmt(gsi, 2, "seeds d⁻¹"), help="Maguire (1962): Σ(nᵢ / tᵢ)")
 m[3].metric("Mean germination time", fmt(mgt, 1, "days"), help="Σ(tᵢ·nᵢ) / Σnᵢ")
+ci = wilson(total, n0) if n0 and counts else None
+if ci:
+    st.caption(
+        f"Germination 95 % confidence interval: {ci.low * 100:.1f}–{ci.high * 100:.1f} % (Wilson score, n = {n0}). "
+        "It treats seeds as independent; compare treatments with replicated trays in Experimental design."
+    )
 
 t50 = coolbear_t50(counts, sowing) if sowing and counts else None
 fit = fit_log_logistic(counts, sowing, n0) if sowing and n0 and counts else None

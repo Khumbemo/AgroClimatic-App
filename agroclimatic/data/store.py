@@ -24,6 +24,7 @@ from pathlib import Path
 from .schema import COLLECTIONS, validate
 
 DEFAULT_WORKSPACE = "default"
+KEEP_META = "auth-secret"  # meta key kept by clear()
 DEFAULT_PATH = Path(os.environ.get("AGROCLIMATIC_DB", Path(__file__).resolve().parents[2] / "data" / "agroclimatic.db"))
 
 
@@ -119,7 +120,8 @@ class _Records:
         """Remove every record and flag of this workspace (accounts are kept)."""
         where = f"WHERE {self._w[:-5]}" if self._w else ""
         self._run(f"DELETE FROM records {where}", self._wv)
-        self._run(f"DELETE FROM meta {where}", self._wv)
+        # The sign-in key survives, so removing records does not sign everyone out.
+        self._run(f"DELETE FROM meta WHERE {self._w}key <> ?", (*self._wv, KEEP_META))
 
     # -- one-off flags and settings ------------------------------------------
 

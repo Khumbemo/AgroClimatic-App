@@ -81,4 +81,7 @@ def lines(x: Sequence, series: dict[str, Sequence[float]], ylabel: str, xlabel: 
     ax.set_xlabel(xlabel)
     ax.grid(axis="y", color=GRID)
     ax.set_axisbelow(True)
+    values = [v for ys in series.values() for v in ys if v is not None]
+    if values and min(values) >= 0:
+        ax.set_ylim(bottom=0)  # amounts and percentages: a truncated axis would exaggerate changes
     return _png(fig)

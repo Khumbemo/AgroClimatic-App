@@ -74,6 +74,7 @@ def accounts_app(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
     monkeypatch.setenv("ADMIN_PASSWORD", "admin-pass-1")
     monkeypatch.delenv("APP_PASSWORD", raising=False)
+    monkeypatch.delenv("AGROCLIMATIC_NO_LOGIN", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     return db
 
@@ -157,3 +158,56 @@ def test_admin_signs_in_with_email_only(accounts_app, monkeypatch):
     token = auth.make_user_token("k", user, now=0, days=auth.session_days(user))
     assert auth.user_from_token("k", token, s.get_user, now=6 * 86400)
     assert auth.user_from_token("k", token, s.get_user, now=8 * 86400) is None  # admin sign-in ended
+
+
+def test_first_start_creates_the_administrator_with_the_setup_code(accounts_app, monkeypatch):
+    """Without ADMIN_* settings the app asks for the administrator on first start, gated by a console code."""
+    from streamlit.testing.v1 import AppTest
+
+    from agroclimatic.ui import auth
+
+    for name in ("ADMIN_USERNAME", "ADMIN_PASSWORD", "ADMIN_EMAIL", "AUTH_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    assert auth.accounts_enabled() and not auth.admin_configured()
+    code = auth.setup_code()
+
+    def attempt(email, pw, pw2, entered):
+        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+        at.run()
+        assert at.title[0].value == "Set up AgroClimatic"
+        for label, value in [("Email", email), ("Password", pw), ("Repeat password", pw2), ("Setup code", entered)]:
+            next(w for w in at.text_input if w.label == label).set_value(value)
+        next(b for b in at.button if b.label == "Create administrator").click().run()
+        return at
+
+    at = attempt("me@example.org", "long-pass-1", "long-pass-1", "WRONG-CODE-0")
+    assert any("setup code is not correct" in e.value for e in at.error)
+    assert not Store(accounts_app).list_users()
+    at = attempt("me@example.org", "long-pass-1", "different-2", code.lower())
+    assert any("do not match" in e.value for e in at.error)
+    at = attempt("me@example.org", "long-pass-1", "long-pass-1", code.lower())
+    assert not at.exception, [e.value for e in at.exception]
+    admin = Store(accounts_app).get_user("admin")
+    assert admin["role"] == "admin" and admin["email"] == "me@example.org" and admin["workspace"] == "default"
+    assert at.session_state["_user"]["username"] == "admin"
+
+    # From now on the normal sign-in screen appears, and the administrator signs in with the email.
+    at = sign_in("me@example.org", "long-pass-1", admin=True)
+    assert not at.exception and at.session_state["_user"]["role"] == "admin"
+    key = Store(accounts_app).get_meta("auth-secret")
+    assert key and len(key) == 64  # cookie key generated once and kept in the database
+    Store(accounts_app).clear()
+    assert Store(accounts_app).get_meta("auth-secret") == key  # removing records keeps sign-ins valid
+
+
+def test_sign_in_can_be_turned_off_or_replaced_by_a_shared_password(monkeypatch):
+    from agroclimatic.ui import auth
+
+    for name in ("ADMIN_PASSWORD", "APP_PASSWORD", "AGROCLIMATIC_NO_LOGIN"):
+        monkeypatch.delenv(name, raising=False)
+    assert auth.accounts_enabled()
+    monkeypatch.setenv("APP_PASSWORD", "shared-secret")
+    assert not auth.accounts_enabled() and auth.password_enabled()
+    monkeypatch.delenv("APP_PASSWORD")
+    monkeypatch.setenv("AGROCLIMATIC_NO_LOGIN", "1")
+    assert not auth.accounts_enabled() and not auth.password_enabled()

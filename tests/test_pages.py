@@ -13,6 +13,7 @@ PAGES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "app_pages").glob
 def isolated_db(tmp_path_factory):
     os.environ["AGROCLIMATIC_DB"] = str(tmp_path_factory.mktemp("db") / "test.db")
     os.environ.pop("APP_PASSWORD", None)
+    os.environ["AGROCLIMATIC_NO_LOGIN"] = "1"  # page tests; sign-in is tested in test_accounts.py
     os.environ.pop("GEMINI_API_KEY", None)
     import agroclimatic.data.store as store_mod
 
@@ -22,6 +23,7 @@ def isolated_db(tmp_path_factory):
 
     common.DEFAULT_PATH = store_mod.DEFAULT_PATH
     yield
+    os.environ.pop("AGROCLIMATIC_NO_LOGIN", None)
     store_mod.DEFAULT_PATH = old
     common.DEFAULT_PATH = old
 
@@ -268,5 +270,5 @@ def test_weather_page_and_home_show_stored_forecast_and_alerts():
     assert any("deficit 14 mm" in m.value for m in at.markdown)  # 7 × (3 − 1)
     home = run("app_pages/home.py")
     assert not home.exception, [e.value for e in home.exception]
-    assert any(h.value == "Weather · Test nursery" for h in home.subheader)
+    assert any(h.value == "Outdoor weather · Test nursery" for h in home.subheader)
     assert any("Frost forecast" in m.value for m in home.markdown)

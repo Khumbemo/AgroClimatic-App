@@ -14,11 +14,24 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app opens at http://localhost:8501. It adapts to phones, tablets and laptops: section menus run across the top on tablets and larger screens and fold into a ☰ menu on phones, and rows of figures and form fields wrap instead of shrinking. On first start it creates `data/agroclimatic.db`
+The app opens at http://localhost:8501 and asks you to create the administrator account the
+first time (see *Sign-in and accounts*). It adapts to phones, tablets and laptops: section menus run across the top on tablets and larger screens and fold into a ☰ menu on phones, and rows of figures and form fields wrap instead of shrinking. On first start it creates `data/agroclimatic.db`
 (SQLite) with three reference species and a set of example records (batches, climate
 readings, germination counts, growth measurements and an RCBD substrate trial) so every tool
 can be explored. Examples are labelled in the app and can be removed in **Settings**. Set
 `AGROCLIMATIC_EXAMPLES=0` to start empty.
+
+## Layout
+
+| Menu | Tools |
+|---|---|
+| Overview | Nursery summary, items needing attention, greenhouse climate, outdoor weather, quick entry |
+| Nursery | Nursery batches, seed lots, species database, provenance & lineage, stock & forecasts, spatial mapping |
+| Measurements | Germination tracker, growth & morphometrics, survival & mortality, treatment logs, irrigation log, substrate & nutrients |
+| Environment | Greenhouse climate, outdoor weather, instrument calibration |
+| Research & analysis | Method guide, experimental design (ANOVA), field surveys, calculators |
+| Reports & data | Word/PDF reports and labels, Excel/CSV import |
+| Help & settings | Research assistant, settings (backup, users, password, sign out) |
 
 ## Deploy
 
@@ -64,18 +77,25 @@ usually have temporary disks, so use `DATABASE_URL` for permanent records.
 
 Keep the connection string secret: it contains the database password.
 
-### Accounts
+### Sign-in and accounts
 
-Set `ADMIN_PASSWORD` (at least 8 characters) with `ADMIN_USERNAME` and/or `ADMIN_EMAIL` to
-require individual sign-in. The sign-in screen has two tabs: users sign in with their username on
-**Sign in**; administrators sign in separately on **Administrator** with the `ADMIN_EMAIL` address
-(or their username), and the user tab does not accept administrator accounts. Administrator
-sign-ins last 7 days, other users' 30. The administrator account is created on first start and owns the existing records;
-in **Settings → Users** the administrator adds users, who either share the administrator's
-records (a team) or get their own separate records. Passwords are stored only as scrypt
-hashes. Users change their own password in **Settings**; the administrator can reset others'.
-Without accounts, `APP_PASSWORD` sets one shared password; without either, anyone with the
-link can use the app.
+Sign-in is on by default. On first start, with no accounts yet, the app shows **Set up
+AgroClimatic**: enter your email, a password (at least 8 characters) and the one-time **setup
+code**. The code is printed in the window where the app was started (with Docker:
+`docker logs <container>`; on Streamlit Cloud: the app's log), never on the page, so only the
+person running the app can create the administrator.
+
+The sign-in screen then has two tabs: users sign in with their username on **Sign in**;
+administrators sign in separately on **Administrator** with their email (or username), and the
+user tab does not accept administrator accounts. Administrator sign-ins last 7 days, other users'
+30. The administrator owns the existing records; in **Settings → Users** they add users, who
+either share the administrator's records (a team) or get their own. Passwords are stored only as
+scrypt hashes; users change their own password in **Settings** and the administrator can reset
+others'.
+
+To configure the administrator without the set-up page (useful on hosts), set `ADMIN_PASSWORD`
+with `ADMIN_EMAIL` and/or `ADMIN_USERNAME`. `APP_PASSWORD` alone replaces accounts with one
+shared password, and `AGROCLIMATIC_NO_LOGIN=1` turns sign-in off for a computer only you use.
 
 ## Configuration
 
@@ -88,7 +108,8 @@ Environment variables, or `.streamlit/secrets.toml` (template: `.streamlit/secre
 | `DATABASE_URL` | PostgreSQL connection string for permanent storage (Neon, Supabase or any PostgreSQL ≥ 12); without it, SQLite |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app). `ADMIN_USERNAME` defaults to `admin` when `ADMIN_EMAIL` is set |
 | `ADMIN_EMAIL` | Optional. The administrator's email address, used on the separate Administrator sign-in tab. Kept in step with the account on every start |
-| `AUTH_SECRET` | Optional key for signing sign-in cookies (default: derived from `ADMIN_PASSWORD`) |
+| `AUTH_SECRET` | Optional key for signing sign-in cookies (default: `ADMIN_PASSWORD`, else a random key generated once and kept in the database) |
+| `AGROCLIMATIC_NO_LOGIN` | `1` turns sign-in off (single-user computer) |
 | `APP_PASSWORD` | Optional shared password for the whole app. A browser stays signed in for 30 days (signed cookie; changing the password signs everyone out); Settings has a Sign out button |
 | `GEMINI_API_KEY` | Optional. Enables open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
 | `GEMINI_MODEL` | Default `gemini-flash-latest` |
@@ -135,7 +156,11 @@ Experiment ─< trial variables (one value per plot)
   Grierson 1984) and a three-parameter log-logistic curve fitted by nonlinear least squares
   (fitted maximum, T50 and uniformity t90 − t10).
 - **Seedling quality**: sturdiness quotient H/D, shoot : root dry-mass ratio, Dickson quality
-  index (Dickson, Leaf & Hosner 1960), relative growth rate (ln W₂ − ln W₁)/Δt.
+  index (Dickson, Leaf & Hosner 1960), relative growth rate (ln W₂ − ln W₁)/Δt (Hunt 1982).
+- **Confidence intervals**: germination and survival percentages carry 95 % Wilson score
+  intervals (Wilson 1927), which keep their coverage for small samples and values near 0 or
+  100 % (Newcombe 1998; checked against Newcombe's Table I). Climate summaries give n, mean,
+  SD, minimum and maximum; means elsewhere use Student's t intervals.
 - **Climate**: VPD from the Tetens equation, dew point (Magnus form, same constants), daily
   light integral, growing degree days (simple average method).
 - **Fertigation**: product mass for a target ppm, leaching fraction, ΔEC of leachate.
@@ -144,7 +169,8 @@ Experiment ─< trial variables (one value per plot)
 - **Trial analysis**: fixed-effects ANOVA for CRD (unequal replication allowed), RCBD, Latin
   square and split-plot (main plots tested against error (a), sub-plots and A × B against
   error (b)); Tukey HSD / Tukey–Kramer from SciPy's studentized range distribution with
-  compact letter display (Piepho 2004); CV; Shapiro–Wilk and Brown–Forsythe tests on
+  compact letter display (Piepho 2004); CV; effect sizes as partial η² and partial ω²
+  (Olejnik & Algina 2003; classical η² and ω² for a CRD; η²p only for split-plot); Shapiro–Wilk and Brown–Forsythe tests on
   residuals, with residual and normal Q–Q plots. Two-factor factorial in RCBD with Tukey tests
   on A, B and A × B combinations. Transformations log₁₀(x), log₁₀(x + 1), √(x + 0.5) and
   arcsine √p (Gomez & Gomez 1984, ch. 7) with back-transformed means. Kruskal–Wallis with
@@ -181,11 +207,14 @@ Experiment ─< trial variables (one value per plot)
 - **Data tools**: import Excel/CSV field sheets (templates per record type; rows matched to
   batches, species and seed lots by name; every row validated before saving; re-imports skip
   identical records), edit any record from its table, Word and PDF reports (batch, experiment,
-  survey, nursery summary) with an auto-written Methods paragraph, and A4 sheets of plot and batch
-  labels with QR codes.
+  survey, whole nursery) with an auto-written Methods section and full reference list, and A4
+  sheets of plot and batch labels with QR codes. The whole-nursery report gives germination and
+  survival with 95 % intervals for every batch, 30-day greenhouse climate statistics (n, mean,
+  SD, range), time spent in each VPD class, growing degree-days and the outdoor water balance.
 
-Results are tested against hand-worked values and against SciPy 1.17 / statsmodels 0.15
-reference output (`tests/*-reference.json`, generated by `scripts/`).
+Results are tested against hand-worked values, published tables, and SciPy / statsmodels 0.15
+reference output (`tests/*-reference.json`, generated by `scripts/`). The full test report is in
+[`docs/test-report.md`](docs/test-report.md).
 
 ## Backup and moving from the earlier version
 

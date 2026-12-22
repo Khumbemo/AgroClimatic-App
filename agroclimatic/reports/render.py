@@ -101,14 +101,27 @@ def _register_fonts() -> None:
 
 
 def _col_widths(table: Table, width: float) -> list[float]:
-    """Widths in proportion to each column's longest value (numbers never break; long text wraps at 22)."""
-    need = []
+    """
+    Column widths (points). Every column first gets room for its longest unbreakable word (header
+    or value; numbers and codes such as NB-2024-001 never break), then the space left is shared in
+    proportion to how much more each column would need to show its longest value on one line.
+    """
+    char, pad = 8 * 0.66, 9  # 8 pt DejaVu Sans (bold headers) averages up to about 0.65 em per character
+    words, full = [], []
     for i, name in enumerate(table.columns):
         values = [cell(r[i]) for r in table.rows]
-        header_word = max((len(w) for w in str(name).split()), default=1)
-        need.append(min(22, max(4, header_word, *(len(v) for v in values))) + 2)  # + cell padding
-    total = sum(need)
-    return [width * n / total for n in need]
+        tokens = [w for v in [str(name), *values] for w in v.split()]
+        longest_word = max((len(w) for w in tokens), default=1)
+        words.append(min(24, longest_word) * char + pad)
+        full.append(min(40, max(len(str(name)), *(len(v) for v in values), 1)) * char + pad)
+    base = sum(words)
+    if base >= width:
+        return [width * w / base for w in words]
+    extra = [max(0.0, f - w) for f, w in zip(full, words, strict=True)]
+    spare, want = width - base, sum(extra)
+    if want <= spare:  # everything fits on one line; share the rest evenly
+        return [f + (spare - want) / len(full) for f in full]
+    return [w + spare * e / want for w, e in zip(words, extra, strict=True)]
 
 
 def render_pdf(report: Report) -> bytes:

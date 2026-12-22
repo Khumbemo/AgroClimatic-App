@@ -18,7 +18,7 @@ INSTRUMENTS = [
 ]
 s = store()
 logs = sorted(s.list("calibrations"), key=lambda l: l["calibrationDate"], reverse=True)
-header("Data quality & audit", "Instrument calibration log and due dates.")
+header("Instrument calibration", "Calibration log and due dates for sensors and meters (data quality assurance).")
 
 
 def status(next_due: str | None) -> tuple[str, int]:
