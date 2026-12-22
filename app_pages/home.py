@@ -43,7 +43,7 @@ summary_box, attention_box, climate_box, weather_box = (st.container() for _ in 
 
 # --- Greenhouse climate -----------------------------------------------------
 reading = climate[0] if climate else None
-with climate_box, st.container(border=True):
+with climate_box, st.container(border=True, key="card-climate"):
     st.subheader("Greenhouse climate", anchor=False)
     if reading:
         v = reading_vpd(reading)
@@ -96,7 +96,7 @@ with climate_box, st.container(border=True):
 if site and weather:
     wx_today = next((d for d in weather if d["date"] == today_iso), None)
     ahead = [d for d in weather if d["date"] > today_iso][:3]
-    with weather_box, st.container(border=True):
+    with weather_box, st.container(border=True, key="card-weather"):
         st.subheader(f"Outdoor weather · {site.name}", anchor=False)
         if wx_today or ahead:
             c = row(4)
@@ -248,7 +248,7 @@ if low:
         ("warn", "Seed stock lasts under 3 months at the current rate: " + ", ".join(low), "app_pages/stock.py")
     )
 
-with attention_box, st.container(border=True):
+with attention_box, st.container(border=True, key="card-attention"):
     st.subheader("Needs attention", anchor=False)
     if not alerts:
         st.success("Nothing flagged from your records.")

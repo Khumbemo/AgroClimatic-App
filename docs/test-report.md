@@ -10,9 +10,9 @@ during testing were fixed before release (sections 5a and 6).
 
 | Test level | What was run | Result |
 |---|---|---|
-| Automated tests, current libraries | 205 tests, Python 3.13, Streamlit 1.67, SciPy 1.18, pandas 3.0, PostgreSQL 16 | 205 passed |
-| Automated tests, oldest supported libraries | Same suite, Python 3.11, Streamlit 1.65, SciPy 1.12, pandas 2.2, matplotlib 3.8, psycopg 3.1 | 205 passed (14 deprecation warnings, all from inside the old matplotlib and pyparsing releases) |
-| Without PostgreSQL | Suite with the database tests skipped | 194 passed, 4 skipped (the PostgreSQL-only tests) |
+| Automated tests, current libraries | 216 tests, Python 3.13, Streamlit 1.67, SciPy 1.18, pandas 3.0, PostgreSQL 16 | 216 passed |
+| Automated tests, oldest supported libraries | Same suite, Python 3.11, Streamlit 1.65, SciPy 1.12, pandas 2.2, matplotlib 3.8, psycopg 3.1 | 216 passed (14 deprecation warnings, all from inside the old matplotlib and pyparsing releases) |
+| Without PostgreSQL | Suite with the database tests skipped | 205 passed, 4 skipped (the PostgreSQL-only tests) |
 | Accuracy against published values | 29 checks against printed tables and textbook values (section 3) | 29 within tolerance |
 | Independent statistical cross-check | ANOVA, effect sizes, rank tests, ANCOVA, power against statsmodels 0.15 / SciPy | Agree to ≤ 1 × 10⁻⁹ relative |
 | End-to-end in a real browser (Chromium) | First-start set-up, sign-in rules, 240 page views, report downloads | 17 of 17 checks passed |
@@ -25,6 +25,7 @@ during testing were fixed before release (sections 5a and 6).
 |---|---|---|
 | test_pages.py | 41 | Every page renders without error; batch, germination, trial, factorial, binomial, repeated-measures, individual-plant, weather and home workflows |
 | test_models.py | 8 | Binomial model and repeated-measures ANOVA / mixed model against statsmodels and textbook values |
+| test_theme.py | 11 | Theme contrast (WCAG), background chart against the Tetens equation, logo, choosing a theme |
 | test_logger_plants.py | 8 | Data-logger daily values, gaps, file reading and date order; individual-plant statistics |
 | test_vegetation.py | 25 | Survey statistics against hand-worked values; point-centred quarter density checked by simulating forests of known density |
 | test_stats2.py | 20 | Factorial ANOVA, ANCOVA, Kruskal–Wallis/Dunn, Friedman, power, transformations, germination curve, against statsmodels and scikit-posthocs |
@@ -157,6 +158,30 @@ The preview also states which order was used. Another defect was in the entry ta
 individual plants: it failed when the previous date had fewer than ten tagged plants. Both
 have regression tests.
 
+## 5b. Update: themes, logo, page-header chart and cleaner layout
+
+| Check | Result |
+|---|---|
+| Five themes × light and dark: WCAG contrast | text ≥ 14.5 : 1 (AAA), accent ≥ 5.7 : 1 (AA); High contrast borders ≥ 5.3 : 1 |
+| Header chart curves vs Tetens eₛ(T) | every plotted point within 0.01 kPa of RH · eₛ(T); eₛ(20 °C) = 2.338 kPa (FAO-56) |
+| Theme switch in a real browser | colours change at once; the page stays the same; a new tab opens in the chosen theme (cookie) |
+| Dark mode with a theme | the theme's dark variant is used (e.g. Forest dark #0f1612) |
+| Phone width (390 px) | header chart hidden, layout full width |
+| Older and newer Streamlit (1.65, 1.67, 1.69) | theme switching works on all three |
+
+Two defects were found in this round and fixed before release:
+
+- **Theme rerun lost the page.** Applying a saved theme reran the script before the page
+  router, so opening a direct link (e.g. /settings) landed on Overview. The rerun now happens
+  after the router.
+- **Cookie never saved.** The script that writes the cookie was dropped by that rerun. It is now
+  kept until a run completes.
+
+Layout: menus reduced from seven to six (Overview, Nursery, Measurements, Environment,
+Research, Tools). The Growth page and the Settings page are split into tabs. Every page has a
+compact header with a one-line description and a rule beneath it, and the type scale is
+calmer.
+
 ## 7. Known limitations
 
 - **Independence assumption:** Wilson intervals treat seeds or seedlings as independent. Seeds
@@ -183,7 +208,7 @@ have regression tests.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                         # 194 passed, 4 skipped (PostgreSQL tests skipped)
-AGROCLIMATIC_TEST_PG=postgresql://... python -m pytest -q   # 205 passed
+python -m pytest -q                         # 205 passed, 4 skipped (PostgreSQL tests skipped)
+AGROCLIMATIC_TEST_PG=postgresql://... python -m pytest -q   # 216 passed
 python scripts/validate_accuracy.py         # published-value table above
 ```

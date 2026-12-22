@@ -27,11 +27,16 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 |---|---|
 | Overview | Nursery summary, items needing attention, greenhouse climate, outdoor weather, quick entry |
 | Nursery | Nursery batches, seed lots, species database, provenance & lineage, stock & forecasts, spatial mapping |
-| Measurements | Germination tracker, growth & morphometrics, survival & mortality, treatment logs, irrigation log, substrate & nutrients |
-| Environment | Greenhouse climate, outdoor weather, instrument calibration |
-| Research & analysis | Method guide, experimental design (ANOVA), field surveys, calculators |
-| Reports & data | Word/PDF reports and labels, Excel/CSV import |
-| Help & settings | Research assistant, settings (backup, users, password, sign out) |
+| Measurements | Germination tracker, growth & morphometrics (sample means and individual plants), survival & mortality, treatment logs, irrigation log, substrate & nutrients |
+| Environment | Greenhouse climate (with data-logger import), outdoor weather, instrument calibration |
+| Research | Method guide, experimental design (ANOVA, binomial and repeated-measures models), field surveys, calculators |
+| Tools | Word/PDF reports and labels, Excel/CSV import, research assistant, settings (appearance, backup, users, sign out) |
+
+Settings → Appearance offers five colour themes (Slate, Forest, Herbarium, Hydrology, High
+contrast), each with a light and a dark version that follows the device or the ⋮ menu. All meet
+WCAG AAA contrast for text. A faint psychrometric chart can be shown at the right of each page
+header on wide screens. It plots relative-humidity curves from the Tetens equation and the
+0.8–1.2 kPa VPD band. The choice is remembered in the browser.
 
 ## Deploy
 
@@ -137,7 +142,7 @@ agroclimatic/
   data/backup.py           JSON backup and restore
   data/seed.py             reference species and example records
   services/                Gemini client; record summaries for the research assistant
-  ui/                      shared Streamlit helpers and chart styling
+  ui/                      shared Streamlit helpers, chart styling, themes and logo (ui/theme.py)
 tests/                     pytest suite
 scripts/                   generators for the SciPy / statsmodels reference values
 ```

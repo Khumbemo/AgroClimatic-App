@@ -377,7 +377,7 @@ def test_individual_plants_summary_growth_rate_and_logger_reading():
     at.session_state["morph-batch"] = "ex-nb-2024-002"
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any("Individual plants" == h.value for h in at.subheader)
+    assert any(t.label == "Individual plants" for t in at.tabs)
     rgr = next(m for m in at.metric if m.label == "Relative height growth rate")
     assert float(rgr.value.split()[0]) == pytest.approx(__import__("math").log(1.6) / 14, abs=5e-5)
     add = next(b for b in at.button if b.label.startswith("Add the 2025-04-15 means"))
