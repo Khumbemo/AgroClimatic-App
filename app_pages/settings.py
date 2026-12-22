@@ -92,7 +92,9 @@ if accounts_enabled() and user:
     acc = accounts_store()
     st.subheader("Account", anchor=False)
     st.write(
-        f"Signed in as **{user['username']}** ({user['role']}) · workspace "
+        f"Signed in as **{user['username']}** ({user['role']})"
+        + (f" · {user['email']}" if user.get("email") else "")
+        + " · workspace "
         + ("shared with the administrator" if user["workspace"] == DEFAULT_WORKSPACE else f"`{user['workspace']}`")
     )
     with st.expander("Change my password"):
@@ -111,9 +113,10 @@ if accounts_enabled() and user:
                     except AccountError as e:
                         st.error(str(e))
                     else:
-                        from agroclimatic.ui.auth import _secret, make_user_token
+                        from agroclimatic.ui.auth import _secret, make_user_token, session_days
 
-                        st.session_state.update(_user=fresh, _set_cookie=make_user_token(_secret(), fresh))
+                        token = make_user_token(_secret(), fresh, days=session_days(fresh))
+                        st.session_state.update(_user=fresh, _set_cookie=token)
                         flash("Password changed. Other browsers signed in to this account are signed out.")
                         st.rerun()
 
@@ -125,6 +128,7 @@ if accounts_enabled() and user:
                 {
                     "Username": u["username"],
                     "Role": u["role"],
+                    "Email": u.get("email", ""),
                     "Data": "shared (administrator's)" if u["workspace"] == DEFAULT_WORKSPACE else "own workspace",
                     "Created": u.get("createdAt", "")[:10],
                 }
@@ -186,7 +190,9 @@ if accounts_enabled() and user:
 
 if password_enabled():
     st.subheader("Sign-in", anchor=False)
-    st.write("This browser stays signed in for 30 days. Sign out on shared or public computers.")
+    from agroclimatic.ui.auth import session_days
+
+    st.write(f"This browser stays signed in for {session_days(user)} days. Sign out on shared or public computers.")
     if st.button("Sign out"):
         sign_out()
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 
 from .store import DEFAULT_WORKSPACE, WORKSPACE_RE, utc_now
@@ -18,6 +19,9 @@ from .store import DEFAULT_WORKSPACE, WORKSPACE_RE, utc_now
 ROLES = ("admin", "user")
 MIN_PASSWORD = 8
 _N, _R, _P = 2**14, 8, 1
+# Deliberately simple: one @, no spaces, a dot in the domain. Full RFC 5322 parsing is not needed to
+# match an address the operator typed into ADMIN_EMAIL.
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class AccountError(ValueError):
@@ -51,6 +55,13 @@ def check_username(username: str) -> str:
     if not WORKSPACE_RE.match(name):
         raise AccountError("Usernames use 1–40 lowercase letters, digits, - or _, starting with a letter or digit.")
     return name
+
+
+def check_email(email: str) -> str:
+    address = email.strip().lower()
+    if not EMAIL_RE.match(address):
+        raise AccountError("Enter an email address such as name@example.org.")
+    return address
 
 
 def check_password(password: str) -> None:
@@ -101,8 +112,32 @@ def authenticate(store, username: str, password: str) -> dict | None:
     return user if user and ok else None
 
 
-def ensure_admin(store, username: str, password: str) -> None:
-    """Create the configured administrator (workspace "default") if that account does not exist yet."""
+def authenticate_admin(store, login: str, password: str) -> dict | None:
+    """
+    Administrator sign-in: `login` is the administrator's email address (ADMIN_EMAIL) or, for an
+    administrator without one, their username. Accounts that are not administrators never match.
+    """
+    key = login.strip().lower()
+    users = store.list_users()
+    user = next((u for u in users if u["role"] == "admin" and u.get("email") == key), None) or next(
+        (u for u in users if u["role"] == "admin" and u["username"] == key), None
+    )
+    ok = verify_password(password, user["hash"] if user else _DUMMY)
+    return user if user and ok else None
+
+
+def ensure_admin(store, username: str, password: str, email: str | None = None) -> None:
+    """
+    Create the configured administrator (workspace "default") if that account does not exist yet,
+    and keep its email address in step with ADMIN_EMAIL (the address is not otherwise editable).
+    """
     name = check_username(username)
-    if store.get_user(name) is None:
-        create_user(store, name, password, "admin", DEFAULT_WORKSPACE)
+    address = check_email(email) if email else None
+    user = store.get_user(name)
+    if user is None:
+        user = create_user(store, name, password, "admin", DEFAULT_WORKSPACE)
+    if address and user.get("email") != address:
+        for other in store.list_users():  # an address belongs to one account only
+            if other["username"] != name and other.get("email") == address:
+                store.put_user({k: v for k, v in other.items() if k != "email"})
+        store.put_user({**user, "email": address})

@@ -1,8 +1,11 @@
 """
 Sign-in for hosted deployments, configured in the environment or Streamlit secrets:
 
-- Accounts: ADMIN_USERNAME and ADMIN_PASSWORD create the administrator on first start; the
-  administrator adds other users in Settings. Each user signs in with a username and password.
+- Accounts: ADMIN_PASSWORD with ADMIN_USERNAME and/or ADMIN_EMAIL creates the administrator on
+  first start; the administrator adds other users in Settings. Users sign in with a username and
+  password on the "Sign in" tab. Administrators sign in separately, on the "Administrator" tab,
+  with their email address (ADMIN_EMAIL) or username; the user tab does not accept them.
+  Administrator sign-ins last 7 days instead of 30.
 - Shared password: APP_PASSWORD alone asks everyone for the same password.
 - Neither: no sign-in (for a computer only you use).
 
@@ -24,6 +27,7 @@ import streamlit as st
 
 COOKIE = "agroclimatic_auth"
 DAYS = 30
+ADMIN_DAYS = 7  # shorter for the account that can manage users
 MAX_FAILURES, LOCK_SECONDS = 10, 15 * 60
 _failures: dict[str, list[float]] = {}  # username → times of recent wrong passwords (this server)
 
@@ -59,7 +63,15 @@ def password_enabled() -> bool:
 
 
 def accounts_enabled() -> bool:
-    return bool(setting("ADMIN_USERNAME") and setting("ADMIN_PASSWORD"))
+    return bool(setting("ADMIN_PASSWORD") and (setting("ADMIN_USERNAME") or setting("ADMIN_EMAIL")))
+
+
+def admin_username() -> str:
+    return setting("ADMIN_USERNAME") or "admin"
+
+
+def session_days(user: dict | None) -> int:
+    return ADMIN_DAYS if user and user.get("role") == "admin" else DAYS
 
 
 def current_user() -> dict | None:
@@ -137,19 +149,19 @@ document.cookie = {json.dumps(COOKIE)} + "=" + {json.dumps(value)} + "; Max-Age=
 
 
 def _require_account() -> None:
-    from agroclimatic.data.accounts import AccountError, authenticate, ensure_admin
+    from agroclimatic.data.accounts import AccountError, ensure_admin
     from agroclimatic.ui.common import accounts_store
 
     store = accounts_store()
     try:
-        ensure_admin(store, setting("ADMIN_USERNAME"), setting("ADMIN_PASSWORD"))
+        ensure_admin(store, admin_username(), setting("ADMIN_PASSWORD"), setting("ADMIN_EMAIL"))
     except AccountError as e:
-        st.error(f"ADMIN_USERNAME / ADMIN_PASSWORD: {e}")
+        st.error(f"ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD: {e}")
         st.stop()
     if current_user():
         token = st.session_state.pop("_set_cookie", None)
         if token:
-            _write_cookie(token, DAYS * 86_400)
+            _write_cookie(token, session_days(current_user()) * 86_400)
         fresh = store.get_user(current_user()["username"])  # role or workspace may have changed
         if fresh and fresh["hash"] == current_user()["hash"]:
             st.session_state["_user"] = fresh
@@ -164,6 +176,23 @@ def _require_account() -> None:
     else:
         _write_cookie("", 0)
     st.title("AgroClimatic")
+    user_tab, admin_tab = st.tabs(["Sign in", "Administrator"])
+    with user_tab:
+        _user_form(store)
+    with admin_tab:
+        _admin_form(store)
+    st.stop()
+
+
+def _signed_in(user: dict) -> None:
+    token = make_user_token(_secret(), user, days=session_days(user))
+    st.session_state.update(_user=user, _signed_out=False, _set_cookie=token)
+    st.rerun()
+
+
+def _user_form(store) -> None:
+    from agroclimatic.data.accounts import authenticate
+
     with st.form("login"):
         username = st.text_input("Username", autocomplete="username")
         entered = st.text_input("Password", type="password", autocomplete="current-password")
@@ -172,16 +201,42 @@ def _require_account() -> None:
         name = username.strip().lower()
         if locked_out(name):
             st.error("Too many wrong passwords for this username. Try again in 15 minutes.")
-            st.stop()
+            return
         user = authenticate(store, name, entered)
+        if user and user["role"] == "admin":
+            st.error("Administrator accounts sign in on the Administrator tab.")
+            return
         if user:
             _failures.pop(name, None)
-            st.session_state.update(_user=user, _signed_out=False, _set_cookie=make_user_token(_secret(), user))
-            st.rerun()
+            _signed_in(user)
         record_failure(name)
         st.error("Incorrect username or password.")
     st.caption("Forgotten your password? Ask the administrator to set a new one.")
-    st.stop()
+
+
+def _admin_form(store) -> None:
+    from agroclimatic.data.accounts import authenticate_admin
+
+    with st.form("login-admin"):
+        login = st.text_input(
+            "Email",
+            autocomplete="email",
+            help="The administrator's email address (ADMIN_EMAIL). An administrator without one uses their username.",
+        )
+        entered = st.text_input("Password", type="password", autocomplete="current-password", key="admin-pw")
+        ok = st.form_submit_button("Sign in as administrator", type="primary")
+    if ok:
+        key = "admin:" + login.strip().lower()  # separate lockout from the user tab
+        if locked_out(key):
+            st.error("Too many wrong passwords. Try again in 15 minutes.")
+            return
+        user = authenticate_admin(store, login, entered)
+        if user:
+            _failures.pop(key, None)
+            _signed_in(user)
+        record_failure(key)
+        st.error("Incorrect email or password, or not an administrator account.")
+    st.caption(f"Administrator sign-ins last {ADMIN_DAYS} days. Use the Sign in tab for other accounts.")
 
 
 def require_password() -> None:
