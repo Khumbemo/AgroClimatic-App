@@ -102,3 +102,26 @@ def test_fertigation():
     assert fertilizer_mass_g(150, 10, 0) is None
     assert leaching_fraction(250, 1000) == 0.25
     assert leaching_fraction(250, 0) is None
+
+
+def test_late_counts_flags_probable_date_errors_only():
+    from agroclimatic.science.calculations import late_counts
+
+    def c(d, n):
+        return {"date": d, "count": n}
+
+    sown = "2024-03-10"
+    usual = [c("2024-03-16", 120), c("2024-03-18", 300), c("2024-03-26", 40)]
+    assert late_counts(usual, sown) == []
+    # wrong year: 2025-03-28 is 383 days after sowing, 367 after the last count
+    assert late_counts([*usual, c("2025-03-28", 7)], sown) == [("2025-03-28", 383, 367)]
+    assert late_counts([*usual, c("2025-03-28", 0)], sown) == []  # zero does not affect the indices
+    # limits: gap of exactly 60 days passes, 61 does not
+    assert late_counts([*usual, c("2024-05-25", 1)], sown) == []
+    assert late_counts([*usual, c("2024-05-26", 1)], sown) == [("2024-05-26", 77, 61)]
+    # first count: 180 days passes, 181 does not (dormant seed can emerge months after sowing)
+    assert late_counts([c("2024-09-06", 5)], sown) == []
+    assert late_counts([c("2024-09-07", 5)], sown) == [("2024-09-07", 181, None)]
+    # a dormant batch that kept being counted is not flagged
+    watched = [c(f"2024-{m:02d}-10", 0) for m in range(4, 13)] + [c("2025-01-05", 12)]
+    assert late_counts(watched, sown) == []

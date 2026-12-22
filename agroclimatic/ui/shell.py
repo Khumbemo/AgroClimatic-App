@@ -60,6 +60,10 @@ CSS = """
 [data-testid^='stBaseButton-primary'], [data-testid^='stBaseButton-primary'] p { color: var(--ac-bg); }
 .st-key-rail-record button p { font-size: 1.05rem; font-weight: 700; }
 
+/* menus for small screens; frame() gives them a native height of 1 px */
+[data-testid='stLayoutWrapper']:has(> .st-key-small-nav) { display: none; }
+.st-key-small-nav { height: auto !important; overflow: visible !important; padding: 0; }
+
 /* the section's pages as tabs, and the phone bar: hidden while the wide rail shows them */
 .st-key-section-tabs, .st-key-phone-bar, .st-key-phone-entry { display: none; }
 [data-testid='stLayoutWrapper']:has(> .st-key-section-tabs), [data-testid='stLayoutWrapper']:has(> .st-key-phone-entry) { display: none; }
@@ -97,6 +101,7 @@ CSS = """
 a:focus-visible, button:focus-visible { outline: 3px solid var(--ac-accent) !important; outline-offset: 2px; }
 
 @media (max-width: 1099px) {
+  [data-testid='stLayoutWrapper']:has(> .st-key-small-nav) { display: block; height: auto !important; overflow: visible !important; }
   .st-key-page-header { min-height: 10rem; }
   .st-key-section-tabs { display: flex; }
   [data-testid='stLayoutWrapper']:has(> .st-key-section-tabs) { display: block; }
@@ -112,8 +117,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ac-accent) !imp
   .st-key-rail-record button { padding: 0.25rem; min-height: 2.75rem; }
   .st-key-rail-record button p { font-size: 0.95rem; white-space: nowrap; }
 }
+@media (max-width: 768px) {  /* Streamlit starts with the sidebar closed here and offers to open it */
+  [data-testid='stHeaderLogo'], [data-testid='stHeader'] [data-testid='stLogo'], [data-testid='stExpandSidebarButton'] { display: none !important; }
+}
 @media (max-width: 767px) {
-  [data-testid='stSidebar'], [data-testid='stExpandSidebarButton'] { display: none !important; }
+  [data-testid='stSidebar'] { display: none !important; }
   [data-testid='stMainBlockContainer'] { padding: 0.5rem 1rem 6.5rem; }
   [data-testid='stMainBlockContainer'] h1 { font-size: 1.55rem; }
   [data-testid='stMetricValue'] { font-size: 1.4rem; }
@@ -171,12 +179,15 @@ def frame(pages: dict[str, list], page) -> None:
             unsafe_allow_javascript=True,
         )
 
+    # CSS reaches the browser a moment after the page is drawn. The native 1 px height keeps these
+    # small-screen menus out of sight until then; the CSS lifts it where they are wanted.
+    small = st.container(key="small-nav", height=1, border=False)
     if len(pages[here]) > 1:
-        with st.container(key="section-tabs", horizontal=True):
+        with small.container(key="section-tabs", horizontal=True):
             for i, p in enumerate(pages[here]):
                 with st.container(key="tab-on" if p.url_path == page.url_path else f"tab-{i}", width="content"):
                     st.page_link(p, label=p.title)
-    with st.container(key="phone-bar", horizontal=True):
+    with small.container(key="phone-bar", horizontal=True):
         for name, items in pages.items():
             with st.container(key="bar-on" if name == here else f"bar-{name.lower()}", width="content"):
                 st.page_link(items[0], label=name)

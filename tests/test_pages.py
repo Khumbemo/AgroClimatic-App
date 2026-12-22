@@ -76,6 +76,42 @@ def test_create_batch_then_record_a_germination_count():
     assert any("25.0 %" in m.value for m in at.metric)
 
 
+def test_a_very_late_germination_count_is_saved_only_after_confirmation():
+    from datetime import date
+
+    def enter():
+        at = run("app_pages/germination.py")
+        at.selectbox(key="germ-batch").set_value("ex-nb-2024-001").run()
+        at.date_input[0].set_value(date(2025, 3, 28))
+        at.number_input[0].set_value(7)
+        return at.button(key="FormSubmitter:new-count-Save count").click().run()
+
+    def shown(at):
+        return next(m.value for m in at.metric if m.label == "Germination")
+
+    def press(at, label):
+        return next(b for b in at.button if b.label == label).click().run()
+
+    at = enter()
+    assert any("Not saved yet" in w.value and "383 days after sowing" in w.value for w in at.warning)
+    assert shown(at) == "64.0 %"
+    at = press(at, "Discard this count")
+    assert not at.warning and shown(at) == "64.0 %"
+
+    at = press(enter(), "Save with this date")
+    assert not at.exception, [e.value for e in at.exception]
+    assert shown(at) == "64.7 %"
+    assert any("Check the date of the count on 2025-03-28" in w.value for w in at.warning)
+    assert not any("Not saved yet" in w.value for w in at.warning)
+
+    from agroclimatic.ui.common import store  # leave the example data as the other tests expect it
+
+    s = store()
+    for r in s.list("germinationCounts"):
+        if r["date"] == "2025-03-28":
+            s.remove("germinationCounts", r["id"])
+
+
 def test_invalid_input_is_reported_not_saved():
     at = run("app_pages/batches.py")
     at.text_input[0].set_value("   ")

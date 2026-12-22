@@ -2,9 +2,7 @@
 
 import streamlit as st
 
-st.set_page_config(
-    page_title="AgroClimatic", page_icon="assets/icon.svg", layout="wide", initial_sidebar_state="expanded"
-)
+st.set_page_config(page_title="AgroClimatic", page_icon="assets/icon.svg", layout="wide", initial_sidebar_state="auto")
 
 from agroclimatic.ui import shell, theme  # noqa: E402
 from agroclimatic.ui.auth import require_password  # noqa: E402
