@@ -21,6 +21,19 @@ readings, germination counts, growth measurements and an RCBD substrate trial) s
 can be explored. Examples are labelled in the app and can be removed in **Settings**. Set
 `AGROCLIMATIC_EXAMPLES=0` to start empty.
 
+### On Windows: start and update with a double-click
+
+- **start.bat** starts the app (Python in `C:\ac`, or the path in `AGROCLIMATIC_PYTHON`).
+- **update.bat** updates the app from the GitHub ZIP. It uses an AgroClimatic ZIP downloaded in the
+  last 24 hours, or opens the download in the browser and waits for it. This works on networks where
+  Git and PowerShell cannot reach GitHub but the browser can. It then:
+  - backs up `data` to `%USERPROFILE%\AgroClimatic-backups`
+  - copies the new code over the folder (nothing is deleted; `data` and `.streamlit/secrets.toml`
+    are left alone)
+  - installs any new libraries and starts the app.
+
+Where Git can reach GitHub, `git pull` in a clone does the same.
+
 ## Layout
 
 | Menu | Tools |
