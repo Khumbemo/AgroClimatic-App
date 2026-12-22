@@ -63,7 +63,7 @@ if len(chron) >= 2:
             )
         )
 
-with st.expander("New climate reading", icon=":material/add:", expanded=not logs):
+with st.expander("New climate reading", expanded=not logs):
     with st.form("new-climate", clear_on_submit=True):
         d = st.date_input("Date", today(), format="YYYY-MM-DD")
         c = row(3)

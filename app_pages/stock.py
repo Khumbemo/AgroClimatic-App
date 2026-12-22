@@ -89,7 +89,7 @@ if rows:
         "normally falls as seedlings grow, so treat them as the earliest likely dates."
     )
 else:
-    st.info("No active batches.", icon=":material/potted_plant:")
+    st.info("No active batches.")
 
 # --- Seed lots -------------------------------------------------------------------
 st.subheader("Seed lots", anchor=False)
@@ -149,11 +149,11 @@ if lots:
                 delta_color="inverse",
             )
             if short > 0:
-                st.warning(f"This lot is {short:.3f} kg short; collect or buy more seed.", icon=":material/warning:")
+                st.warning(f"This lot is {short:.3f} kg short; collect or buy more seed.")
         st.caption(
             f"Seeds = {want:,} ÷ (germination {100 * o.germination:.0f} % from {o.germination_source}"
             + (f" × survival {100 * o.survival:.0f} %" if o.survival is not None else "")
             + f") × (1 + {margin:g} % margin)."
         )
 else:
-    st.info("No seed lots recorded.", icon=":material/inventory_2:")
+    st.info("No seed lots recorded.")

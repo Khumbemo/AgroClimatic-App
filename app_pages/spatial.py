@@ -26,7 +26,7 @@ idx = BatchIndex(s)
 layouts = sorted(s.list("greenhouses"), key=lambda g: g["name"])
 header("Spatial mapping", "Bench layouts per greenhouse, linked to batches.")
 
-with st.expander("New greenhouse layout", icon=":material/add:", expanded=not layouts):
+with st.expander("New greenhouse layout", expanded=not layouts):
     with st.form("gh", clear_on_submit=True):
         name = st.text_input("Greenhouse name", placeholder="GH-01 propagation house")
         c = row(2)
@@ -107,7 +107,7 @@ with st.form("cell"):
             if save(lambda: s.update("greenhouses", gh_id, {"placements": new}), "Position saved"):
                 st.rerun()
 
-with st.popover("Delete layout", icon=":material/delete:"):
+with st.popover("Delete layout"):
     st.write(f"Delete **{gh['name']}**? Batches are not affected.")
     if st.button("Delete", type="primary", key="gh-del"):
         s.remove("greenhouses", gh_id)

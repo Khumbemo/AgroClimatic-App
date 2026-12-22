@@ -18,12 +18,10 @@ TREATMENT_LABELS = {
 }
 SEVERITY = ["trace", "slight", "moderate", "severe", "very severe"]
 
-fert_tab, pest_tab, pre_tab = st.tabs(
-    [":material/science: Fertigation", ":material/bug_report: Pests & disease", ":material/shield: Pre-sowing"]
-)
+fert_tab, pest_tab, pre_tab = st.tabs(["Fertigation", "Pests & disease", "Pre-sowing"])
 
 with fert_tab:
-    with st.expander("New fertigation event", icon=":material/add:"):
+    with st.expander("New fertigation event"):
         with st.form("fert", clear_on_submit=True):
             c = row(2)
             d = c[0].date_input("Date", today(), format="YYYY-MM-DD")
@@ -67,7 +65,7 @@ with fert_tab:
     )
 
 with pest_tab:
-    with st.expander("New pest or disease observation", icon=":material/add:"):
+    with st.expander("New pest or disease observation"):
         with st.form("pest", clear_on_submit=True):
             c = row(2)
             d = c[0].date_input("Date", today(), format="YYYY-MM-DD")
@@ -112,7 +110,7 @@ with pest_tab:
     )
 
 with pre_tab:
-    with st.expander("New pre-sowing treatment", icon=":material/add:"):
+    with st.expander("New pre-sowing treatment"):
         with st.form("pre", clear_on_submit=True):
             c = row(2)
             d = c[0].date_input("Date", today(), format="YYYY-MM-DD")

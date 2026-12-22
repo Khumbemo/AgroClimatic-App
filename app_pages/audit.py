@@ -45,7 +45,6 @@ if latest:
     if ranks.count(0):
         st.error(
             "Some instruments are overdue for calibration; readings taken with them may be unreliable.",
-            icon=":material/error:",
         )
 
 record_table(
@@ -68,7 +67,7 @@ record_table(
     "4.01 / 7.00 buffers, 1.413 mS cm⁻¹ EC solution) and the next due date.",
 )
 
-with st.expander("New calibration", icon=":material/add:", expanded=not logs):
+with st.expander("New calibration", expanded=not logs):
     with st.form("cal", clear_on_submit=True):
         name = st.text_input("Instrument (name or serial)", placeholder="EC-01 / SN 12345")
         kind = st.selectbox("Type", INSTRUMENTS)

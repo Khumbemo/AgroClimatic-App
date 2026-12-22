@@ -29,7 +29,7 @@ if events:
     )
     c[2].metric("Events recorded", len(events))
 
-with st.expander("New irrigation", icon=":material/add:", expanded=not events):
+with st.expander("New irrigation", expanded=not events):
     with st.form("irr", clear_on_submit=True):
         c = row(2)
         d = c[0].date_input("Date", today(), format="YYYY-MM-DD")

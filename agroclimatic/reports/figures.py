@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-BLUE, INK, MUTED, GRID = "#2a78d6", "#0b0b0b", "#52514e", "#e4e3df"
+BLUE, INK, MUTED, GRID = "#0072B2", "#111827", "#4b5563", "#e5e7eb"  # Okabe–Ito blue
 plt.rcParams.update(
     {
         "font.family": "DejaVu Sans",
@@ -71,7 +71,7 @@ def hbars(labels: Sequence[str], values: Sequence[float], xlabel: str) -> bytes:
 
 
 def lines(x: Sequence, series: dict[str, Sequence[float]], ylabel: str, xlabel: str = "") -> bytes:
-    colours = [BLUE, "#eb6834", "#1baf7a", "#eda100"]
+    colours = [BLUE, "#D55E00", "#009E73", "#E69F00"]  # Okabe–Ito
     fig, ax = plt.subplots(figsize=(6.4, 3.0))
     for i, (name, ys) in enumerate(series.items()):
         ax.plot(list(x), list(ys), marker="o", markersize=4, linewidth=1.8, color=colours[i % 4], label=name)

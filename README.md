@@ -34,7 +34,7 @@ redeploys. For permanent storage, connect a free PostgreSQL database (next secti
 ```bash
 docker build -t agroclimatic .
 docker run -p 8501:8501 -v agro-data:/app/data \
-  -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='a long password' agroclimatic
+  -e ADMIN_EMAIL=you@example.org -e ADMIN_PASSWORD='a long password' agroclimatic
 ```
 
 Open http://localhost:8501. To use it from a phone on the same Wi-Fi, open
@@ -66,8 +66,11 @@ Keep the connection string secret: it contains the database password.
 
 ### Accounts
 
-Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 8 characters) to require individual
-sign-in. The administrator account is created on first start and owns the existing records;
+Set `ADMIN_PASSWORD` (at least 8 characters) with `ADMIN_USERNAME` and/or `ADMIN_EMAIL` to
+require individual sign-in. The sign-in screen has two tabs: users sign in with their username on
+**Sign in**; administrators sign in separately on **Administrator** with the `ADMIN_EMAIL` address
+(or their username), and the user tab does not accept administrator accounts. Administrator
+sign-ins last 7 days, other users' 30. The administrator account is created on first start and owns the existing records;
 in **Settings → Users** the administrator adds users, who either share the administrator's
 records (a team) or get their own separate records. Passwords are stored only as scrypt
 hashes. Users change their own password in **Settings**; the administrator can reset others'.
@@ -83,13 +86,14 @@ Environment variables, or `.streamlit/secrets.toml` (template: `.streamlit/secre
 | `AGROCLIMATIC_DB` | Database file (default `data/agroclimatic.db`) |
 | `AGROCLIMATIC_EXAMPLES` | `0` to skip example records on first start |
 | `DATABASE_URL` | PostgreSQL connection string for permanent storage (Neon, Supabase or any PostgreSQL ≥ 12); without it, SQLite |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Turn on individual accounts; creates this administrator on first start (later password changes are made in the app). `ADMIN_USERNAME` defaults to `admin` when `ADMIN_EMAIL` is set |
+| `ADMIN_EMAIL` | Optional. The administrator's email address, used on the separate Administrator sign-in tab. Kept in step with the account on every start |
 | `AUTH_SECRET` | Optional key for signing sign-in cookies (default: derived from `ADMIN_PASSWORD`) |
 | `APP_PASSWORD` | Optional shared password for the whole app. A browser stays signed in for 30 days (signed cookie; changing the password signs everyone out); Settings has a Sign out button |
-| `GEMINI_API_KEY` | Optional. Enables AgroBot open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
+| `GEMINI_API_KEY` | Optional. Enables open questions, AI trial-design suggestions and germination interpretation. Calls are made from the server, so the key is not sent to browsers |
 | `GEMINI_MODEL` | Default `gemini-flash-latest` |
 
-Without a Gemini key, AgroBot answers from your records and a small built-in reference.
+Without a Gemini key, the research assistant answers from your records and a small built-in reference.
 
 ## Structure
 
@@ -107,7 +111,7 @@ agroclimatic/
   data/store.py            SQLite storage; every write is validated first
   data/backup.py           JSON backup and restore
   data/seed.py             reference species and example records
-  services/                Gemini client; record summaries for AgroBot
+  services/                Gemini client; record summaries for the research assistant
   ui/                      shared Streamlit helpers and chart styling
 tests/                     pytest suite
 scripts/                   generators for the SciPy / statsmodels reference values

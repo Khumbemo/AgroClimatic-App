@@ -4,7 +4,7 @@ from agroclimatic.services.ai import ai_enabled, generate_text, model
 from agroclimatic.services.nursery_context import Snapshot, build_context, offline_answer
 from agroclimatic.ui.common import header, store
 
-SYSTEM = """You are AgroBot, a research assistant for forest nurseries: seed science, silviculture, greenhouse climate and experimental design.
+SYSTEM = """You are the AgroClimatic research assistant for forest nurseries: seed science, silviculture, greenhouse climate and experimental design.
 - Use the NURSERY RECORDS block for anything about this nursery. If a fact is not there, say it is not in the records; never invent batch numbers, counts or measurements.
 - For general science, give established knowledge and name the method or source type (e.g. ISTA rules, Tetens equation).
 - Decline questions unrelated to forestry, agronomy, ecology or nursery practice.
@@ -17,9 +17,10 @@ STARTERS = [
     "Explain RCBD for nursery trials",
 ]
 
+AVATAR = {"user": "assets/avatar-q.svg", "assistant": "assets/avatar-a.svg"}  # plain Q / A marks
 live = ai_enabled()
 header(
-    "AgroBot",
+    "Research assistant",
     f"Research assistant grounded in your records · Google Gemini ({model()})"
     if live
     else "Offline mode: answers come from your records and a small built-in reference. Add GEMINI_API_KEY for open questions.",
@@ -27,7 +28,7 @@ header(
 
 messages: list[dict] = st.session_state.setdefault("chat", [])
 for m in messages:
-    with st.chat_message(m["role"], avatar=":material/smart_toy:" if m["role"] == "assistant" else None):
+    with st.chat_message(m["role"], avatar=AVATAR[m["role"]]):
         # Markdown is rendered without HTML, so model or record text cannot inject markup.
         st.markdown(m["content"])
 
@@ -49,17 +50,17 @@ if not messages and not question:
 
 if question:
     messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=AVATAR["user"]):
         st.markdown(question)
     snapshot = Snapshot.from_store(store())
-    with st.chat_message("assistant", avatar=":material/smart_toy:"):
+    with st.chat_message("assistant", avatar=AVATAR["assistant"]):
         if not live:
             reply = offline_answer(question, snapshot)
         else:
             history = "\n".join(
                 f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}" for m in messages[-7:-1]
             )
-            with st.spinner("Thinking…"):
+            with st.spinner("Querying the model…"):
                 try:
                     reply = generate_text(
                         f"{build_context(snapshot)}\n\n"
@@ -72,6 +73,6 @@ if question:
         st.markdown(reply)
     messages.append({"role": "assistant", "content": reply})
 
-if messages and st.button("Clear conversation", icon=":material/delete_sweep:"):
+if messages and st.button("Clear conversation"):
     st.session_state["chat"] = []
     st.rerun()

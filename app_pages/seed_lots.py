@@ -60,7 +60,7 @@ record_table(
 )
 example_note(lots)
 
-with st.expander("New seed lot", icon=":material/add:", expanded=not lots):
+with st.expander("New seed lot", expanded=not lots):
     with st.form("new-lot", clear_on_submit=True):
         c = row(2)
         number = c[0].text_input("Lot number", placeholder="SL-003")

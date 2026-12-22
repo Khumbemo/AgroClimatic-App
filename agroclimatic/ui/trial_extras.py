@@ -49,7 +49,7 @@ def rank_tests(exp: dict, obs: list[dict], label) -> None:
             )
             return
     except AnalysisError as e:
-        st.info(str(e), icon=":material/info:")
+        st.info(str(e))
         return
     stat = "H" if r.name == "Kruskal–Wallis" else "χ²"
     st.markdown(f"**{r.name}**: {stat} = {r.statistic:.3f}, df = {r.df}, p = {_p(r.p)}")
@@ -99,7 +99,7 @@ def covariance(exp: dict, var: dict, others: list[dict], label) -> None:
     try:
         r = ancova(exp["designType"], rows)
     except AnalysisError as e:
-        st.info(str(e), icon=":material/info:")
+        st.info(str(e))
         return
     st.dataframe(
         pd.DataFrame(
@@ -143,7 +143,6 @@ def covariance(exp: dict, var: dict, others: list[dict], label) -> None:
     if r.slopes_p is not None and r.slopes_p < 0.05:
         st.warning(
             f"The slopes differ between treatments (p {_p(r.slopes_p)}), so a common adjustment is not appropriate.",
-            icon=":material/warning:",
         )
 
 
@@ -165,7 +164,7 @@ def scatter_fit(exp: dict, var: dict, others: list[dict]) -> None:
     try:
         r = regression(xs, ys)
     except AnalysisError as e:
-        st.info(str(e), icon=":material/info:")
+        st.info(str(e))
         return
     lo, hi = min(xs), max(xs)
     charts.show(
