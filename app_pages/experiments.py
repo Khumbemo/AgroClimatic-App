@@ -333,7 +333,9 @@ exp_id = st.selectbox(
     "Experiment", ids, format_func=lambda i: next(e["name"] for e in experiments if e["id"] == i), key="exp-pick"
 )
 exp = next(e for e in experiments if e["id"] == exp_id)
-variables = sorted((v for v in s.list("trialVariables") if v["experimentId"] == exp_id), key=lambda v: v["createdAt"])
+variables = sorted(
+    (v for v in s.list("trialVariables") if v["experimentId"] == exp_id), key=lambda v: (v["createdAt"], v["name"])
+)
 latin = exp["designType"] == "Latin_Square"
 legacy = exp.get("layoutVersion") != 2
 

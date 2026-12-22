@@ -320,7 +320,8 @@ def test_binomial_and_repeated_measures_sections_on_a_trial():
     at.session_state["exp-pick"] = exp["id"]
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    at.selectbox(key=f"bin-s-{exp['id']}").set_value(ids["Germinated"])
+    # One box at a time, as in the browser: "Out of" lists every variable except the chosen count.
+    at.selectbox(key=f"bin-s-{exp['id']}").set_value(ids["Germinated"]).run()
     at.selectbox(key=f"bin-t-{exp['id']}").set_value(ids["Seeds sown"])
     at.multiselect(key=f"rm-{exp['id']}").set_value([ids["Height d30"], ids["Height d60"]])
     at.run()
