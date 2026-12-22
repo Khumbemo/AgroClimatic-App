@@ -35,7 +35,7 @@ with appearance_tab:
             "Psychrometric chart in page headers",
             value=background,
             key="theme-bg",
-            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, drawn faintly at the right of each page header on wide screens",
+            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, shown at the right of each page header on wide screens",
         )
         if (picked, show_bg) != (current, background):
             theme.choose(picked, show_bg)

@@ -13,7 +13,7 @@ with the default theme and the Settings page says theme choice is unavailable.
 Background: a psychrometric chart (actual vapour pressure against air temperature) with relative
 humidity curves e = RH · eₛ(T), eₛ from the Tetens equation used for VPD throughout the app, and the
 0.8–1.2 kPa vapour pressure deficit band commonly recommended for seedling growth. It is drawn
-faintly at the right end of each page header on screens at least 1000 px wide.
+at the right end of each page header on screens at least 1000 px wide.
 """
 
 from __future__ import annotations
@@ -226,13 +226,26 @@ document.cookie = {json.dumps(COOKIE)} + "=" + {json.dumps(cookie)} + "; Max-Age
 @media (min-width: 1000px) {{
   /* at the right end of the page header, like a letterhead */
   .st-key-page-header {{
-    min-height: 8.5rem;
+    position: relative;
+    min-height: 11rem;
     justify-content: center;
-    padding-right: 190px;
+    padding-right: 230px;
     background-image: url("{uri}");
     background-repeat: no-repeat;
-    background-position: right 0 center;
-    background-size: auto 124px;
+    background-position: right 0 top 0.4rem;
+    background-size: auto 130px;
+  }}
+  .st-key-page-header::after {{
+    content: "Psychrometric chart · RH 10–100 % · VPD 0.8–1.2 kPa band";
+    position: absolute;
+    right: 0;
+    bottom: 0.45rem;
+    width: 165px;
+    text-align: center;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    color: {p.text};
+    opacity: 0.6;
   }}
 }}
 </style>"""
@@ -397,21 +410,46 @@ def psychrometric_svg(ink: str, accent: str) -> str:
 
 def header_svg(ink: str, accent: str) -> str:
     """
-    The same chart for the page header (about 124 px tall): text would be unreadably small there, so
-    labels are left out, the view is cropped to the plotted area, and lines are drawn thicker and
-    slightly stronger. Settings → Appearance explains what it shows.
+    The chart for the page header (about 140 px tall). Text inside the image would be unreadably small
+    there, so the axes are unlabelled and a caption is shown under it instead (see apply). Curves are
+    computed exactly as in psychrometric_svg: e = RH · eₛ(T) for RH 10–100 %, and the band between
+    e = eₛ − 1.2 and e = eₛ − 0.8 kPa.
     """
-    svg = psychrometric_svg(ink, accent)
-    svg = re.sub(r"<text[^>]*>[^<]*</text>", "", svg)
-    svg = re.sub(r'stroke-width="([\d.]+)"', lambda m: f'stroke-width="{float(m.group(1)) * 2.6:.2f}"', svg)
-    svg = svg.replace('stroke-opacity="0.05"/>', 'stroke-opacity="0.07" stroke-width="2"/>')
-    svg = svg.replace('stroke-opacity="0.18"/>', 'stroke-opacity="0.22" stroke-width="2.4"/>')
-    svg = re.sub(
-        r'stroke-opacity="(0\.\d+)"', lambda m: f'stroke-opacity="{min(float(m.group(1)) * 1.5, 0.45):.2f}"', svg
+    temps = [T_MIN + i * 0.5 for i in range(int((T_MAX - T_MIN) / 0.5) + 1)]
+    parts = []
+    for t in range(0, 41, 10):  # light grid every 10 °C and 1 kPa
+        (x, y0), (_, y1) = _xy(t, 0), _xy(t, E_MAX)
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{y0:.1f}" x2="{x:.1f}" y2="{y1:.1f}" stroke="{ink}" stroke-opacity="0.12" stroke-width="2"/>'
+        )
+    for e in range(0, 8):
+        (x0, y), (x1, _) = _xy(T_MIN, e), _xy(T_MAX, e)
+        parts.append(
+            f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{x1:.1f}" y2="{y:.1f}" stroke="{ink}" stroke-opacity="0.12" stroke-width="2"/>'
+        )
+    upper = [(t, saturation_vapour_pressure(t) - 0.8) for t in temps]
+    lower = [(t, saturation_vapour_pressure(t) - 1.2) for t in temps]
+    band = [(t, e) for t, e in upper if e > 0]
+    low = [(t, max(e, 0.0)) for t, e in lower if t >= band[0][0]]
+    poly = [_xy(t, e) for t, e in band] + [_xy(t, e) for t, e in reversed(low)]
+    parts.append(f'<path d="{_path(poly)} Z" fill="{accent}" fill-opacity="0.28"/>')
+    for rh in range(10, 101, 10):
+        pts = [(t, rh / 100 * saturation_vapour_pressure(t)) for t in temps]
+        pts = [(t, e) for t, e in pts if e <= E_MAX]
+        width, opacity = (6, 0.95) if rh == 100 else (3, 0.5)
+        parts.append(
+            f'<path d="{_path([_xy(t, e) for t, e in pts])}" fill="none" stroke="{accent}" '
+            f'stroke-width="{width}" stroke-opacity="{opacity}" stroke-linecap="round"/>'
+        )
+    x0, y0 = _xy(T_MIN, 0)
+    x1, y1 = _xy(T_MAX, E_MAX)
+    parts.append(
+        f'<path d="M{x0:.1f} {y1:.1f} L{x0:.1f} {y0:.1f} L{x1:.1f} {y0:.1f}" fill="none" stroke="{ink}" '
+        'stroke-opacity="0.55" stroke-width="4"/>'
     )
-    svg = svg.replace('fill-opacity="0.07"', 'fill-opacity="0.12"')
     x, y, w, h = L - 4, TOP - 4, W - L - R + 8, H - TOP - B + 8
-    svg = re.sub(
-        r'width="\d+" height="\d+" viewBox="[^"]+"', f'width="{w}" height="{h}" viewBox="{x} {y} {w} {h}"', svg, count=1
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}">'
+        + "".join(parts)
+        + "</svg>"
     )
-    return svg

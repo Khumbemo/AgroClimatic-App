@@ -94,9 +94,11 @@ def test_cookie_value_is_validated():
         assert not re.fullmatch(r"([A-Za-z ]{1,40})\|([01])", bad) or bad.split("|")[0] not in theme.THEMES
 
 
-def test_header_chart_keeps_the_curves_and_drops_unreadable_text():
+def test_header_chart_draws_the_same_computed_curves_without_text():
     full, small = theme.psychrometric_svg("#000000", "#1e4d72"), theme.header_svg("#000000", "#1e4d72")
     assert "<text" not in small
-    assert small.count("<path") == full.count("<path")  # same RH curves, band and axes
-    curves = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#000000"', small)
-    assert curves[:10] == re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#000000"', full)[:10]
+    big_curves = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#000000" stroke-width', full)
+    small_curves = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#1e4d72"', small)
+    assert small_curves == big_curves  # RH 10 … 100 %, point for point
+    band = re.findall(r'<path d="(M[^"]+) Z" fill="#1e4d72"', small)
+    assert len(band) == 1 and band[0] in full
