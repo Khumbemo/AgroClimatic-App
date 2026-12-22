@@ -214,3 +214,33 @@ def test_edit_form_clears_optional_values(tmp_path):
     next(t for t in at.text_area if t.label.startswith("Notes")).set_value("")
     next(b for b in at.button if b.label == "Save changes").click().run()
     assert at.success and "notes" not in Store(db).get("batches", "ex-nb-2024-001")
+
+
+def test_reports_carry_intervals_effect_sizes_and_references(store):
+    from agroclimatic.science.intervals import wilson
+
+    def tables(rep):
+        return [b for b in rep.blocks if getattr(b, "columns", None)]
+
+    batch = builders.batch_report(store, "ex-nb-2024-001")
+    germ = next(t for t in tables(batch) if t.columns == ["Index", "Value"])
+    ci = wilson(640, 1000)  # example batch: 640 of 1000 seeds germinated
+    assert ["95 % confidence interval (Wilson)", f"{ci.low * 100:.1f}–{ci.high * 100:.1f} %"] in germ.rows
+    assert any(getattr(b, "text", "") == "References" for b in batch.blocks)
+    refs = next(b for b in batch.blocks if getattr(b, "items", None) and "Maguire JD" in " ".join(b.items))
+    assert any(r.startswith("Wilson EB (1927)") for r in refs.items)
+
+    exp = builders.experiment_report(store, "ex-exp-1")
+    anova = next(t for t in tables(exp) if t.columns[0] == "Source")
+    assert anova.columns[6:8] == ["η²p", "ω²p"]
+    trt = anova.rows[1]
+    assert trt[0] == "Treatment" and 0 < trt[7] <= trt[6] < 1  # ω²p is below η²p
+    assert anova.rows[0][6] is None  # none for blocks
+
+    nursery = builders.nursery_report(store)
+    batches = next(t for t in tables(nursery) if t.columns[0] == "Batch")
+    assert "Germination % (95 % CI)" in batches.columns
+    assert any(t.columns[0] == "VPD class" for t in tables(nursery))
+    climate = next(t for t in tables(nursery) if t.columns[:3] == ["Measure", "n", "Mean"])
+    assert all(row[3] is None or float(row[3]) >= 0 for row in climate.rows)  # SD
+    assert any(getattr(b, "text", "") == "Methods" for b in nursery.blocks)

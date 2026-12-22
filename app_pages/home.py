@@ -38,9 +38,12 @@ def window_mean(rows: list[dict], end: date, key) -> float | None:
 
 header("Overview", f"{today:%A %d %B %Y}")
 
+# Display order; each section is computed further down and written into its box.
+summary_box, attention_box, climate_box, weather_box = (st.container() for _ in range(4))
+
 # --- Greenhouse climate -----------------------------------------------------
 reading = climate[0] if climate else None
-with st.container(border=True):
+with climate_box, st.container(border=True):
     st.subheader("Greenhouse climate", anchor=False)
     if reading:
         v = vpd(reading["tempMean"], reading["humidity"])
@@ -87,14 +90,14 @@ with st.container(border=True):
             c[1].metric("7-day mean VPD", fmt(v_now, 2, "kPa"), delta=f"{v_now - v_prev:+.2f} kPa", delta_color="off")
     else:
         st.write("Record a daily reading to see temperature, humidity, light and VPD here.")
-        st.page_link("app_pages/environment.py", label="Open environmental logs")
+        st.page_link("app_pages/environment.py", label="Open greenhouse climate")
 
 # --- Outdoor weather ---------------------------------------------------------
 if site and weather:
     wx_today = next((d for d in weather if d["date"] == today_iso), None)
     ahead = [d for d in weather if d["date"] > today_iso][:3]
-    with st.container(border=True):
-        st.subheader(f"Weather · {site.name}", anchor=False)
+    with weather_box, st.container(border=True):
+        st.subheader(f"Outdoor weather · {site.name}", anchor=False)
         if wx_today or ahead:
             c = row(4)
             for i, d in enumerate(([wx_today] if wx_today else []) + ahead):
@@ -107,7 +110,7 @@ if site and weather:
             st.caption("No forecast for today stored; update it on the weather page.")
         st.page_link("app_pages/weather.py", label="Open outdoor weather")
 elif not site:
-    st.caption("Set the nursery location on the Outdoor weather page to see the forecast here.")
+    weather_box.caption("Set the nursery location on the Outdoor weather page to see the forecast here.")
 
 # --- Key figures -----------------------------------------------------------
 active = [b for b in batches if b["status"] != "outplanted"]
@@ -119,13 +122,22 @@ germ = [
     )
     if g
 ]
-k = row(3)
+stocks = [batch_stock(b, counts, deaths, today_iso) for b in active]
+live = [x.live for x in stocks if x.live is not None]
+with summary_box:
+    st.subheader("Nursery summary", anchor=False)
+    k = row(4)
 k[0].metric("Active batches", len(active), help=f"{len(batches) - len(active)} outplanted")
 k[1].metric("Seed lots in stock", len(in_stock), help=f"{sum(x.get('stockKg') or 0 for x in in_stock):.1f} kg in total")
 k[2].metric(
     "Mean germination",
     fmt(sum(germ) / len(germ), 1, "%") if germ else "—",
-    help=f"Across {len(germ)} batches with counts" if germ else "No counts yet",
+    help=f"Unweighted mean across {len(germ)} batches with counts" if germ else "No counts yet",
+)
+k[3].metric(
+    "Live seedlings",
+    f"{sum(live):,}" if live else "—",
+    help="Germinated minus recorded deaths, summed over active batches with counts",
 )
 
 # --- Needs attention -------------------------------------------------------
@@ -236,18 +248,18 @@ if low:
         ("warn", "Seed stock lasts under 3 months at the current rate: " + ", ".join(low), "app_pages/stock.py")
     )
 
-with st.container(border=True):
+with attention_box, st.container(border=True):
     st.subheader("Needs attention", anchor=False)
     if not alerts:
         st.success("Nothing flagged from your records.")
     titles = {
         "app_pages/batches.py": "nursery batches",
-        "app_pages/audit.py": "calibration log",
-        "app_pages/environment.py": "environmental logs",
+        "app_pages/audit.py": "instrument calibration",
+        "app_pages/environment.py": "greenhouse climate",
         "app_pages/germination.py": "germination tracker",
         "app_pages/treatments.py": "treatment logs",
         "app_pages/weather.py": "outdoor weather",
-        "app_pages/mortality.py": "mortality diagnostics",
+        "app_pages/mortality.py": "survival & mortality",
         "app_pages/stock.py": "stock & forecasts",
     }
     for level, text, page in alerts:
@@ -256,7 +268,7 @@ with st.container(border=True):
         st.page_link(page, label=f"Open {titles[page]}")
 
 # --- Quick entry -----------------------------------------------------------
-st.subheader("Record", anchor=False)
+st.subheader("Record new data", anchor=False)
 q = row(4)
 q[0].page_link("app_pages/germination.py", label="Germination count")
 q[1].page_link("app_pages/environment.py", label="Climate reading")

@@ -12,9 +12,7 @@ header("Reports & labels", "Word and PDF reports for theses and records, and pri
 reports_tab, labels_tab = st.tabs(["Reports", "Labels"])
 
 with reports_tab:
-    kind = st.radio(
-        "Report", ["Nursery summary", "Batch", "Experiment", "Field survey"], horizontal=True, key="rep-kind"
-    )
+    kind = st.radio("Report", ["Whole nursery", "Batch", "Experiment", "Field survey"], horizontal=True, key="rep-kind")
     target = None
     if kind == "Batch":
         target = idx.select("Batch", "rep-batch", required=True)
@@ -26,7 +24,7 @@ with reports_tab:
         svs = sorted(s.list("surveys"), key=lambda e: e["createdAt"], reverse=True)
         names = {x["id"]: f"{x['name']} ({METHODS[x['method']]})" for x in svs}
         target = st.selectbox("Survey", list(names), format_func=names.get, key="rep-survey") if svs else None
-    if kind != "Nursery summary" and not target:
+    if kind != "Whole nursery" and not target:
         st.info(f"There is no {kind.lower()} to report on yet.")
         st.stop()
     st.caption(
@@ -36,7 +34,7 @@ with reports_tab:
         with st.spinner("Preparing…"):
             try:
                 rep = {
-                    "Nursery summary": lambda: builders.nursery_report(s),
+                    "Whole nursery": lambda: builders.nursery_report(s),
                     "Batch": lambda: builders.batch_report(s, target),
                     "Experiment": lambda: builders.experiment_report(s, target),
                     "Field survey": lambda: builders.survey_report(s, target),

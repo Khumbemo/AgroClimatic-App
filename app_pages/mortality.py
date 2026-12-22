@@ -3,6 +3,7 @@ from collections import Counter
 import streamlit as st
 
 from agroclimatic.science.calculations import days_after_sowing
+from agroclimatic.science.intervals import wilson
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import BatchIndex, by_date_desc, header, iso, record_table, row, save, store, today
 
@@ -21,7 +22,7 @@ CAUSES = [
 s = store()
 idx = BatchIndex(s)
 all_events = s.list("mortalityEvents")
-header("Mortality diagnostics", "Seedling losses by cause and survival per batch.")
+header("Survival & mortality", "Seedling losses by cause, and survival per batch with 95 % confidence intervals.")
 
 if not idx.batches:
     st.info("Mortality is recorded against a sowing batch. Create a batch first.")
@@ -53,6 +54,11 @@ m[0].metric(
     help=f"(N − deaths) / N, {base_label}" if base else "Add seeds sown or germination counts",
 )
 m[1].metric("Deaths", f"{dead} seedlings")
+ci = wilson(base - dead, base) if base else None
+if ci:
+    st.caption(
+        f"Survival 95 % confidence interval: {ci.low * 100:.1f}–{ci.high * 100:.1f} % (Wilson score, n = {base})."
+    )
 top = by_cause.most_common(1)
 m[2].metric("Main cause", top[0][0].split(" (")[0] if top else "—", help=f"{top[0][1]} of {dead}" if top else None)
 if survival is not None and survival < 80:

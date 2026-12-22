@@ -25,7 +25,7 @@ from agroclimatic.ui.common import (
 s = store()
 idx = BatchIndex(s)
 items = s.list("growthMeasurements")
-header("Morphometrics", "Seedling height, root-collar diameter and biomass, with quality indices.")
+header("Growth & morphometrics", "Seedling height, root-collar diameter and biomass, with quality indices.")
 
 if not idx.batches:
     st.info("Measurements belong to a sowing batch. Create a batch first.")

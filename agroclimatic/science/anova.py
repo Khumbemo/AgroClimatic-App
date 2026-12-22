@@ -43,6 +43,10 @@ class AnovaRow:
     f: float | None = None
     p: float | None = None
     error_term: str | None = None
+    partial_eta2: float | None = None
+    """SS_effect / (SS_effect + SS_error), with the error stratum used for this effect's F test."""
+    partial_omega2: float | None = None
+    """(SS_effect − df_effect·MS_error) / (SS_effect + (N − df_effect)·MS_error), floored at 0."""
 
 
 @dataclass
@@ -466,6 +470,27 @@ def brown_forsythe(groups: Sequence[Sequence[float]]) -> TestResult | None:
     return TestResult(float(res.statistic), float(res.pvalue))
 
 
+NUISANCE = ("Block", "Row", "Column")  # blocking terms: no effect size is reported
+
+
+def add_effect_sizes(result: AnovaResult) -> None:
+    """
+    Partial eta squared and partial omega squared for each treatment term (Cohen 1973; Olejnik &
+    Algina 2003). η²p describes the sample and is biased upward; ω²p estimates the population value.
+    In a CRD both equal the classical η² and ω² (Hays 1963). For split-plot designs only η²p is given:
+    ω²p has no agreed form when effects are tested against different error strata.
+    """
+    errors = {r.source: r for r in result.table if r.f is None and r.source != "Total"}
+    for r in result.table:
+        err = errors.get(r.error_term or "")
+        if r.f is None or err is None or r.source in NUISANCE:
+            continue
+        r.partial_eta2 = r.ss / (r.ss + err.ss) if r.ss + err.ss > 0 else None
+        if result.design != "Split_Plot" and err.ms:
+            denom = r.ss + (result.n - r.df) * err.ms
+            r.partial_omega2 = max(0.0, (r.ss - r.df * err.ms) / denom) if denom > 0 else None
+
+
 def analyse(design: str, observations: Sequence[Observation]) -> AnovaResult:
     """Run the analysis appropriate to the design. Raises AnalysisError with a readable message."""
     obs = [o for o in observations if isinstance(o.get("value"), (int, float)) and math.isfinite(o["value"])]
@@ -477,6 +502,7 @@ def analyse(design: str, observations: Sequence[Observation]) -> AnovaResult:
     if fn is None:
         raise AnalysisError(f"Unknown design: {design}")
     result = fn(obs)
+    add_effect_sizes(result)
     result.normality = shapiro_wilk(result.residuals)
     result.equal_variance = brown_forsythe(result.groups) if all(len(g) >= 2 for g in result.groups) else None
     return result

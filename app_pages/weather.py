@@ -243,5 +243,5 @@ st.download_button(
 )
 st.caption(
     "Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0): modelled for a grid cell of about 1–25 km "
-    "around the site, not measured at the nursery. Greenhouse conditions belong in Environmental logs."
+    "around the site, not measured at the nursery. Greenhouse conditions belong in Greenhouse climate."
 )

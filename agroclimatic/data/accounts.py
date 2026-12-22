@@ -69,13 +69,18 @@ def check_password(password: str) -> None:
         raise AccountError(f"Passwords need at least {MIN_PASSWORD} characters.")
 
 
-def create_user(store, username: str, password: str, role: str = "user", workspace: str | None = None) -> dict:
+def create_user(
+    store, username: str, password: str, role: str = "user", workspace: str | None = None, email: str | None = None
+) -> dict:
     name = check_username(username)
+    address = check_email(email) if email else None
     check_password(password)
     if role not in ROLES:
         raise AccountError(f"Unknown role: {role}")
     if store.get_user(name):
         raise AccountError(f"The username “{name}” is taken.")
+    if address and any(u.get("email") == address for u in store.list_users()):
+        raise AccountError(f"The email address {address} is already used by another account.")
     user = {
         "username": name,
         "hash": hash_password(password),
@@ -83,6 +88,8 @@ def create_user(store, username: str, password: str, role: str = "user", workspa
         "workspace": workspace or name,
         "createdAt": utc_now(),
     }
+    if address:
+        user["email"] = address
     store.put_user(user)
     return user
 

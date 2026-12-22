@@ -1,13 +1,17 @@
 """
-Sign-in for hosted deployments, configured in the environment or Streamlit secrets:
+Sign-in. Individual accounts are on by default:
 
-- Accounts: ADMIN_PASSWORD with ADMIN_USERNAME and/or ADMIN_EMAIL creates the administrator on
+- First start: with no accounts yet, the app shows a set-up page to create the administrator
+  (email and password). It asks for a one-time setup code printed in the server's console or log
+  (the terminal running `streamlit run`, or `docker logs`), so that whoever reaches a hosted copy
+  first cannot claim it.
+- Or configure the administrator in the environment or Streamlit secrets: ADMIN_PASSWORD with ADMIN_USERNAME and/or ADMIN_EMAIL creates the administrator on
   first start; the administrator adds other users in Settings. Users sign in with a username and
   password on the "Sign in" tab. Administrators sign in separately, on the "Administrator" tab,
   with their email address (ADMIN_EMAIL) or username; the user tab does not accept them.
   Administrator sign-ins last 7 days instead of 30.
-- Shared password: APP_PASSWORD alone asks everyone for the same password.
-- Neither: no sign-in (for a computer only you use).
+- Shared password: APP_PASSWORD alone (without ADMIN_PASSWORD) asks everyone for one password.
+- AGROCLIMATIC_NO_LOGIN=1 turns sign-in off (a computer only you use).
 
 After signing in, the browser keeps a signed cookie for 30 days, so reloading a page or opening a
 link does not ask again. The cookie holds only the username, an expiry time and an HMAC-SHA256
@@ -21,6 +25,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import time
 
 import streamlit as st
@@ -62,7 +67,19 @@ def password_enabled() -> bool:
     return bool(_password()) or accounts_enabled()
 
 
+def login_disabled() -> bool:
+    return (setting("AGROCLIMATIC_NO_LOGIN") or "").strip().lower() in ("1", "true", "yes")
+
+
 def accounts_enabled() -> bool:
+    """Individual sign-in: on unless turned off, or replaced by a shared APP_PASSWORD."""
+    if login_disabled():
+        return False
+    return not (_password() and not setting("ADMIN_PASSWORD"))
+
+
+def admin_configured() -> bool:
+    """The administrator is defined in the environment or secrets (otherwise: first-start set-up)."""
     return bool(setting("ADMIN_PASSWORD") and (setting("ADMIN_USERNAME") or setting("ADMIN_EMAIL")))
 
 
@@ -134,7 +151,31 @@ def user_from_token(secret: str, token: str | None, lookup, now: float | None = 
 
 
 def _secret() -> str:
-    return setting("AUTH_SECRET") or setting("ADMIN_PASSWORD") or ""
+    """Key for signing sign-in cookies: AUTH_SECRET, ADMIN_PASSWORD, or a random key kept in the database."""
+    configured = setting("AUTH_SECRET") or setting("ADMIN_PASSWORD")
+    if configured:
+        return configured
+    from agroclimatic.data.store import KEEP_META
+    from agroclimatic.ui.common import accounts_store
+
+    store = accounts_store()
+    key = store.get_meta(KEEP_META)
+    if not key:
+        key = secrets.token_hex(32)
+        store.set_meta(KEEP_META, key)
+    return key
+
+
+@st.cache_resource(show_spinner=False)
+def setup_code() -> str:
+    """One-time code for creating the first administrator, shown only in the server console/log."""
+    code = "-".join(secrets.token_hex(2).upper() for _ in range(3))
+    print(
+        f"\n  AgroClimatic first-start setup code: {code}\n"
+        "  Enter it on the set-up page to create the administrator account.\n",
+        flush=True,
+    )
+    return code
 
 
 def _write_cookie(value: str, max_age: int) -> None:
@@ -153,10 +194,14 @@ def _require_account() -> None:
     from agroclimatic.ui.common import accounts_store
 
     store = accounts_store()
-    try:
-        ensure_admin(store, admin_username(), setting("ADMIN_PASSWORD"), setting("ADMIN_EMAIL"))
-    except AccountError as e:
-        st.error(f"ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD: {e}")
+    if admin_configured():
+        try:
+            ensure_admin(store, admin_username(), setting("ADMIN_PASSWORD"), setting("ADMIN_EMAIL"))
+        except AccountError as e:
+            st.error(f"ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD: {e}")
+            st.stop()
+    elif not store.list_users():
+        _setup_form(store)
         st.stop()
     if current_user():
         token = st.session_state.pop("_set_cookie", None)
@@ -182,6 +227,53 @@ def _require_account() -> None:
     with admin_tab:
         _admin_form(store)
     st.stop()
+
+
+def _setup_form(store) -> None:
+    from agroclimatic.data.accounts import AccountError, create_user
+    from agroclimatic.data.store import DEFAULT_WORKSPACE
+
+    code = setup_code()
+    st.title("Set up AgroClimatic")
+    st.write(
+        "Create the administrator account. The administrator signs in on the Administrator tab with this "
+        "email address, adds other users in Settings, and owns the existing records."
+    )
+    with st.form("setup"):
+        email = st.text_input("Email", autocomplete="email")
+        c = st.columns(2)
+        pw = c[0].text_input("Password", type="password", autocomplete="new-password", help="At least 8 characters")
+        pw2 = c[1].text_input("Repeat password", type="password", autocomplete="new-password")
+        entered = st.text_input(
+            "Setup code",
+            help="Printed once in the window where the app was started (Docker: run `docker logs` on the container).",
+        )
+        ok = st.form_submit_button("Create administrator", type="primary")
+    st.caption(
+        "The setup code is shown in the server's console or log, not on this page, so that only the person "
+        "running the app can create the administrator."
+    )
+    if not ok:
+        return
+    if locked_out("setup"):
+        st.error("Too many wrong setup codes. Try again in 15 minutes.")
+        return
+    if not hmac.compare_digest(entered.strip().upper().encode(), code.encode()):
+        record_failure("setup")
+        st.error("The setup code is not correct. Copy it from the console or log where the app is running.")
+        return
+    if not email.strip():
+        st.error("Enter your email address: it is how the administrator signs in.")
+        return
+    if pw != pw2:
+        st.error("The passwords do not match.")
+        return
+    try:
+        user = create_user(store, "admin", pw, "admin", DEFAULT_WORKSPACE, email=email)
+    except AccountError as e:
+        st.error(str(e))
+        return
+    _signed_in(user)
 
 
 def _signed_in(user: dict) -> None:

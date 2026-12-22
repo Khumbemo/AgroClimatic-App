@@ -167,6 +167,8 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
                 "F": sig(r.f, 3),
                 "p": fmt_p(r.p),
                 "": stars(r.p) if r.p is not None else "",
+                "η²p": sig(r.partial_eta2, 3),
+                "ω²p": sig(r.partial_omega2, 3),
                 "Error term": r.error_term or "",
             }
             for r in result.table
@@ -183,6 +185,8 @@ def show_analysis(result: AnovaResult, unit: str, label, values_in_order: list[f
             else ""
         )
         + " · *** p < 0.001, ** p < 0.01, * p < 0.05, ns not significant"
+        + " · effect sizes: partial η² (share of variation, sample) and partial ω² (less biased population"
+        " estimate); roughly 0.01 small, 0.06 medium, 0.14 large (Cohen 1988)"
     )
     inter = next((r for r in result.table if r.source == "A × B"), None)
     if inter and inter.p is not None and inter.p < 0.05:
@@ -300,9 +304,10 @@ def export_tsv(exp, var, result: AnovaResult | None) -> str:
             )
         )
     if result:
-        lines += ["", "\t".join(["Source", "df", "SS", "MS", "F", "p"])]
+        lines += ["", "\t".join(["Source", "df", "SS", "MS", "F", "p", "partial eta2", "partial omega2"])]
         for r in result.table:
-            lines.append("\t".join(str(x if x is not None else "") for x in [r.source, r.df, r.ss, r.ms, r.f, r.p]))
+            row = [r.source, r.df, r.ss, r.ms, r.f, r.p, r.partial_eta2, r.partial_omega2]
+            lines.append("\t".join(str(x if x is not None else "") for x in row))
         for c in result.comparisons:
             lines += ["", f"{c.factor}\tMean\tSE\tn\tTukey group"]
             lines += ["\t".join(str(x) for x in [m.level, m.mean, m.se, m.n, m.letters]) for m in c.means]
