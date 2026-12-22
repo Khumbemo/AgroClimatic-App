@@ -2,7 +2,7 @@
 Colour themes, the logo and the background chart.
 
 Each theme is a colour family with a light and a dark variant; whether the light or the dark one
-shows follows the device setting or the ⋮ menu → Settings, so chart ink and gridlines (charts.py)
+shows follows the device setting or the Light / Dark choice in Settings → Appearance, so chart ink and gridlines (charts.py)
 always match the background. The chosen theme is remembered in a cookie in this browser.
 
 Streamlit applies one theme from `.streamlit/config.toml` to every visitor. To let each browser
@@ -59,19 +59,19 @@ THEMES: dict[str, Theme] = {
         Theme(
             "Forest",
             "Muted greens, for nursery and field work.",
-            Palette("#2f6b3f", "#fbfcfa", "#eef3ee", "#17231b", "#cdd8cf"),
+            Palette("#2f6b3f", "#f2f7f0", "#e2ebdf", "#17231b", "#c2d0bf"),
             Palette("#8cc79c", "#0f1612", "#18221c", "#e3ebe5", "#2b3a30"),
         ),
         Theme(
             "Herbarium",
             "Warm paper tones with a sepia accent, like a specimen sheet.",
-            Palette("#7a4b1e", "#fbf8f1", "#f2ede1", "#2a2418", "#d9d1bf"),
+            Palette("#7a4b1e", "#f8f1e3", "#eee3cb", "#2a2418", "#d5c7a8"),
             Palette("#d9a86c", "#17140f", "#221e17", "#ece5d6", "#3a3326"),
         ),
         Theme(
             "Hydrology",
             "Cool blue-green, for irrigation and climate work.",
-            Palette("#00616b", "#fafcfc", "#ebf3f4", "#132326", "#c8d8da"),
+            Palette("#00616b", "#eff6f7", "#dce9eb", "#132326", "#bacfd2"),
             Palette("#6cc5cc", "#0d1517", "#162123", "#e0ecee", "#28393c"),
         ),
         Theme(
@@ -83,9 +83,10 @@ THEMES: dict[str, Theme] = {
     )
 }
 DEFAULT = "Slate"
+MODES = {"device": "Match device", "light": "Light", "dark": "Dark"}
 
-# Theme name chosen for each browser session, read when Streamlit starts each run of that session.
-_CHOSEN: dict[str, str] = {}
+# (theme name, mode) chosen for each browser session, read when Streamlit starts each run of it.
+_CHOSEN: dict[str, tuple[str, str]] = {}
 
 
 def _fill(section, p: Palette) -> None:
@@ -113,12 +114,17 @@ def _install() -> bool:
 
     def with_theme(self, *args, **kwargs):
         msg = original(self, *args, **kwargs)
-        theme = THEMES.get(_CHOSEN.get(getattr(self, "id", ""), ""))
-        if theme is not None:
+        choice = _CHOSEN.get(getattr(self, "id", ""))
+        if choice is not None:
+            theme, forced = THEMES.get(choice[0], THEMES[DEFAULT]), choice[1]
+            # The browser shows the light or dark slot by the device setting; a forced mode puts the
+            # same variant in both slots.
+            light = theme.dark if forced == "dark" else theme.light
+            dark = theme.light if forced == "light" else theme.dark
             try:
                 custom = msg.new_session.custom_theme
-                _fill(custom.light, theme.light)
-                _fill(custom.dark, theme.dark)
+                _fill(custom.light, light)
+                _fill(custom.dark, dark)
             except Exception:  # unknown message layout: keep the default theme
                 pass
         return msg
@@ -138,19 +144,19 @@ def _session_id() -> str | None:
         return None
 
 
-def preferences() -> tuple[str, bool]:
-    """(theme name, background chart on) for this browser."""
+def preferences() -> tuple[str, bool, str]:
+    """(theme name, header chart on, mode: device / light / dark) for this browser."""
     if "_theme" not in st.session_state:
-        name, background = DEFAULT, True
+        name, background, mode_ = DEFAULT, True, "device"
         try:
             raw = st.context.cookies.get(COOKIE)
         except Exception:
             raw = None
         if isinstance(raw, str):
-            m = re.fullmatch(r"([A-Za-z ]{1,40})\|([01])", raw)
+            m = re.fullmatch(r"([A-Za-z ]{1,40})\|([01])(?:\|(device|light|dark))?", raw)
             if m and m.group(1) in THEMES:
-                name, background = m.group(1), m.group(2) == "1"
-        st.session_state["_theme"] = (name, background)
+                name, background, mode_ = m.group(1), m.group(2) == "1", m.group(3) or "device"
+        st.session_state["_theme"] = (name, background, mode_)
     return st.session_state["_theme"]
 
 
@@ -158,12 +164,12 @@ def available() -> bool:
     return bool(st.session_state.get("_theme_available"))
 
 
-def choose(name: str, background: bool) -> None:
+def choose(name: str, background: bool, mode_: str = "device") -> None:
     """Remember a choice in this browser and apply it."""
-    if name not in THEMES:
+    if name not in THEMES or mode_ not in MODES:
         return
-    st.session_state["_theme"] = (name, background)
-    st.session_state["_theme_cookie"] = f"{name}|{int(background)}"
+    st.session_state["_theme"] = (name, background, mode_)
+    st.session_state["_theme_cookie"] = f"{name}|{int(background)}|{mode_}"
     st.rerun()
 
 
@@ -176,8 +182,10 @@ def mode() -> str:
 
 def palette() -> Palette:
     """The colours this session is showing now (the default until the chosen theme has been sent)."""
-    theme = THEMES.get(_CHOSEN.get(_session_id() or "", ""), THEMES[DEFAULT])
-    return theme.dark if mode() == "dark" else theme.light
+    name, forced = _CHOSEN.get(_session_id() or "", (DEFAULT, "device"))
+    theme = THEMES.get(name, THEMES[DEFAULT])
+    shown = forced if forced != "device" else mode()
+    return theme.dark if shown == "dark" else theme.light
 
 
 def sync() -> None:
@@ -186,12 +194,12 @@ def sync() -> None:
     chosen theme, rerun once: the colours are sent at the start of a run. (A rerun before
     st.navigation() would lose the page that was asked for.)
     """
-    name, _ = preferences()
+    name, _, mode_ = preferences()
     sid = _session_id()
     if not (sid and available()):
         st.session_state.pop("_theme_cookie", None)
         return
-    wanted = None if name == DEFAULT else name
+    wanted = None if (name, mode_) == (DEFAULT, "device") else (name, mode_)
     if _CHOSEN.get(sid) != wanted:
         if wanted is None:
             _CHOSEN.pop(sid, None)
@@ -206,7 +214,7 @@ def sync() -> None:
 def apply() -> None:
     """Call once per run, before any page content: logo, background chart and the theme cookie."""
     st.session_state["_theme_available"] = _install()
-    _, background = preferences()
+    _, background, _ = preferences()
     # Kept until a run finishes without the theme rerun (sync), which would discard this element.
     cookie = st.session_state.get("_theme_cookie")
     if cookie:

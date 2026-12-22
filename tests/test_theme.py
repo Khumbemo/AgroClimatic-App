@@ -35,7 +35,7 @@ def test_theme_colours_meet_wcag_contrast(name):
 
 def test_light_and_dark_variants_are_really_light_and_dark():
     for t in theme.THEMES.values():
-        assert _contrast(t.light.background, "#ffffff") < 1.1
+        assert _contrast(t.light.background, "#ffffff") < 1.2
         assert _contrast(t.dark.background, "#000000") < 1.3
 
 
@@ -75,13 +75,15 @@ def test_choosing_a_theme_in_settings(tmp_path):
         at.switch_page("app_pages/settings.py")
         at.run()
         assert not at.exception, [e.value for e in at.exception]
-        assert at.session_state["_theme"] == ("Slate", True)
+        assert at.session_state["_theme"] == ("Slate", True, "device")
         at.selectbox(key="theme-pick").set_value("Herbarium").run()
         assert not at.exception, [e.value for e in at.exception]
-        assert at.session_state["_theme"] == ("Herbarium", True)
+        assert at.session_state["_theme"] == ("Herbarium", True, "device")
         assert at.selectbox(key="theme-pick").value == "Herbarium"
         at.toggle(key="theme-bg").set_value(False).run()
-        assert at.session_state["_theme"] == ("Herbarium", False)
+        assert at.session_state["_theme"] == ("Herbarium", False, "device")
+        at.radio(key="theme-mode").set_value("dark").run()
+        assert at.session_state["_theme"] == ("Herbarium", False, "dark")
         assert not at.exception
     finally:
         os.environ.pop("AGROCLIMATIC_NO_LOGIN", None)

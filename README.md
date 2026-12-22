@@ -33,7 +33,7 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 | Tools | Word/PDF reports and labels, Excel/CSV import, research assistant, settings (appearance, backup, users, sign out) |
 
 Settings → Appearance offers five colour themes (Slate, Forest, Herbarium, Hydrology, High
-contrast), each with a light and a dark version that follows the device or the ⋮ menu. All meet
+contrast), each with a light and a dark version (Match device, Light or Dark). All meet
 WCAG AAA contrast for text. A small psychrometric chart is shown at the right of each page
 header on wide screens. It plots relative-humidity curves from the Tetens equation and the
 0.8–1.2 kPa VPD band. The choice is remembered in the browser.

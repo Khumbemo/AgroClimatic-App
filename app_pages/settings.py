@@ -20,9 +20,9 @@ header("Settings")
 appearance_tab, data_tab, account_tab, about_tab = st.tabs(["Appearance", "Data", "Account", "About"])
 
 with appearance_tab:
-    current, background = theme.preferences()
+    current, background, mode_ = theme.preferences()
     if theme.available():
-        names = list(theme.THEMES)
+        names, modes = list(theme.THEMES), list(theme.MODES)
         c = row(2, "bottom")
         picked = c[0].selectbox(
             "Colour theme",
@@ -31,14 +31,24 @@ with appearance_tab:
             format_func=lambda n: f"{n} · {theme.THEMES[n].about}",
             key="theme-pick",
         )
-        show_bg = c[1].toggle(
+        picked_mode = c[1].radio(
+            "Light or dark",
+            modes,
+            index=modes.index(mode_),
+            format_func=theme.MODES.get,
+            horizontal=True,
+            key="theme-mode",
+            help="Match device follows the light or dark setting of Windows, macOS, Android or iOS",
+        )
+        show_bg = st.toggle(
             "Psychrometric chart in page headers",
             value=background,
             key="theme-bg",
-            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, shown at the right of each page header on wide screens",
+            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, shown at the right of each "
+            "page header on screens at least 1000 px wide",
         )
-        if (picked, show_bg) != (current, background):
-            theme.choose(picked, show_bg)
+        if (picked, show_bg, picked_mode) != (current, background, mode_):
+            theme.choose(picked, show_bg, picked_mode)
         swatches = "".join(
             f'<span title="{n}" style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 6px 0;font-size:0.85rem">'
             f'<span style="width:18px;height:18px;border-radius:3px;background:{t.light.background};border:5px solid {t.light.primary}"></span>'
@@ -48,15 +58,13 @@ with appearance_tab:
         )
         st.html(f"<div>{swatches}</div>")
         st.caption(
-            "Each theme has a light and a dark version: the device setting decides, or choose in the ⋮ menu (top right) → "
-            "Settings → Theme. The choice is remembered in this browser."
+            "Each theme has a light and a dark version (swatches above). The choice is remembered in this browser."
         )
     else:
-        st.write("Light and dark themes: open the ⋮ menu (top right) → Settings → Theme.")
+        st.write("Colour themes are not available with this version of Streamlit; the app uses its default colours.")
         show_bg = st.toggle("Psychrometric chart in page headers", value=background, key="theme-bg")
         if show_bg != background:
-            theme.choose(current, show_bg)
-
+            theme.choose(current, show_bg, mode_)
 
 with data_tab:
     st.subheader("Backup and restore", anchor=False)
