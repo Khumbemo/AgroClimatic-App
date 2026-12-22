@@ -15,7 +15,7 @@ streamlit run app.py
 ```
 
 The app opens at http://localhost:8501 and asks you to create the administrator account the
-first time (see *Sign-in and accounts*). It adapts to phones, tablets and laptops: section menus run across the top on tablets and larger screens and fold into a ☰ menu on phones, and rows of figures and form fields wrap instead of shrinking. On first start it creates `data/agroclimatic.db`
+first time (see *Sign-in and accounts*). It adapts to phones, tablets and laptops: six destinations sit in a left rail on laptops and tablets and in a bar at the bottom on phones, and rows of figures and form fields wrap instead of shrinking. On first start it creates `data/agroclimatic.db`
 (SQLite) with three reference species and a set of example records (batches, climate
 readings, germination counts, growth measurements and an RCBD substrate trial) so every tool
 can be explored. Examples are labelled in the app and can be removed in **Settings**. Set
@@ -38,17 +38,17 @@ Where Git can reach GitHub, `git pull` in a clone does the same.
 
 | Menu | Tools |
 |---|---|
-| Overview | Nursery summary, items needing attention, greenhouse climate, outdoor weather, quick entry |
+| Overview | Key counts, items needing attention, the latest records by date, greenhouse climate, outdoor weather |
 | Nursery | Nursery batches, seed lots, species database, provenance & lineage, stock & forecasts, spatial mapping |
 | Measurements | Germination tracker, growth & morphometrics (sample means and individual plants), survival & mortality, treatment logs, irrigation log, substrate & nutrients |
 | Environment | Greenhouse climate (with data-logger import), outdoor weather, instrument calibration |
 | Research | Method guide, experimental design (ANOVA, binomial and repeated-measures models), field surveys, calculators |
 | Tools | Word/PDF reports and labels, Excel/CSV import, research assistant, settings (appearance, backup, users, sign out) |
 
-Settings → Appearance offers five colour themes (Slate, Forest, Herbarium, Hydrology, High
+Settings → Appearance offers six colour themes (Glasshouse, Slate, Forest, Herbarium, Hydrology, High
 contrast), each with a light and a dark version (Match device, Light or Dark). All meet
-WCAG AAA contrast for text. A small psychrometric chart is shown at the right of each page
-header on wide screens. It plots relative-humidity curves from the Tetens equation and the
+WCAG AAA contrast for text. A psychrometric chart fills the cover
+at the top of each page, and the Overview marks the latest greenhouse reading on it. It plots relative-humidity curves from the Tetens equation and the
 0.8–1.2 kPa VPD band. The choice is remembered in the browser.
 
 ## Deploy
@@ -156,6 +156,7 @@ agroclimatic/
   data/seed.py             reference species and example records
   services/                Gemini client; record summaries for the research assistant
   ui/                      shared Streamlit helpers, chart styling, themes and logo (ui/theme.py)
+                           and the navigation frame (ui/shell.py)
 tests/                     pytest suite
 scripts/                   generators for the SciPy / statsmodels reference values
 ```

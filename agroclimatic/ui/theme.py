@@ -12,8 +12,9 @@ with the default theme and the Settings page says theme choice is unavailable.
 
 Background: a psychrometric chart (actual vapour pressure against air temperature) with relative
 humidity curves e = RH · eₛ(T), eₛ from the Tetens equation used for VPD throughout the app, and the
-0.8–1.2 kPa vapour pressure deficit band commonly recommended for seedling growth. It is drawn
-at the right end of each page header on screens at least 1000 px wide.
+0.8–1.2 kPa vapour pressure deficit band commonly recommended for seedling growth. It fills the
+cover at the top of each page; saturation pressure is low at low temperature, so the upper left of
+the chart is always empty and holds the page title.
 """
 
 from __future__ import annotations
@@ -51,8 +52,14 @@ THEMES: dict[str, Theme] = {
     t.name: t
     for t in (
         Theme(
+            "Glasshouse",
+            "White or black with a leaf-green accent (default).",
+            Palette("#0b6b4b", "#ffffff", "#eff5f2", "#0e1512", "#d3dcd7"),
+            Palette("#5cc99d", "#000000", "#121a16", "#e8eeeb", "#2b3631"),
+        ),
+        Theme(
             "Slate",
-            "Neutral grey with a restrained blue accent (default).",
+            "Neutral grey with a restrained blue accent.",
             Palette("#1e4d72", "#ffffff", "#f3f5f7", "#1b2330", "#d0d5dc"),
             Palette("#7fb3e0", "#111418", "#1a1f26", "#e4e7eb", "#2e353f"),
         ),
@@ -82,7 +89,7 @@ THEMES: dict[str, Theme] = {
         ),
     )
 }
-DEFAULT = "Slate"
+DEFAULT = "Glasshouse"
 MODES = {"device": "Match device", "light": "Light", "dark": "Dark"}
 
 # (theme name, mode) chosen for each browser session, read when Streamlit starts each run of it.
@@ -214,7 +221,6 @@ def sync() -> None:
 def apply() -> None:
     """Call once per run, before any page content: logo, background chart and the theme cookie."""
     st.session_state["_theme_available"] = _install()
-    _, background, _ = preferences()
     # Kept until a run finishes without the theme rerun (sync), which would discard this element.
     cookie = st.session_state.get("_theme_cookie")
     if cookie:
@@ -227,37 +233,23 @@ document.cookie = {json.dumps(COOKIE)} + "=" + {json.dumps(cookie)} + "; Max-Age
         )
     p = palette()
     st.logo(wordmark(p), icon_image=icon(p), size="large")
-    if background:
-        uri = "data:image/svg+xml;base64," + base64.b64encode(header_svg(p.text, p.primary).encode()).decode()
-        st.html(
-            f"""<style>
-@media (min-width: 1000px) {{
-  /* at the right end of the page header, like a letterhead */
-  .st-key-page-header {{
-    position: relative;
-    min-height: 11rem;
-    justify-content: center;
-    padding-right: 230px;
-    background-image: url("{uri}");
-    background-repeat: no-repeat;
-    background-position: right 0 top 0.4rem;
-    background-size: auto 130px;
-  }}
-  .st-key-page-header::after {{
-    content: "Psychrometric chart · RH 10–100 % · VPD 0.8–1.2 kPa band";
-    position: absolute;
-    right: 0;
-    bottom: 0.45rem;
-    width: 165px;
-    text-align: center;
-    font-size: 0.68rem;
-    line-height: 1.2;
-    color: {p.text};
-    opacity: 0.6;
-  }}
-}}
-</style>"""
-        )
+    st.html(
+        f"<style>:root {{ --ac-accent: {p.primary}; --ac-bg: {p.background}; --ac-soft: {p.secondary}; "
+        f"--ac-text: {p.text}; --ac-border: {p.border}; }}</style>"
+    )
+
+
+def cover(point: tuple[float, float] | None = None) -> None:
+    """Draw the chart behind the page header; `point` is (°C, kPa vapour pressure) of a reading to mark."""
+    if not preferences()[1]:
+        return
+    p = palette()
+    uri = "data:image/svg+xml;base64," + base64.b64encode(cover_svg(p.primary, point).encode()).decode()
+    st.html(
+        f"""<style>.st-key-page-header {{
+  background-image: url("{uri}"); background-repeat: no-repeat; background-size: 100% 100%;
+}}</style>"""
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -416,48 +408,35 @@ def psychrometric_svg(ink: str, accent: str) -> str:
     )
 
 
-def header_svg(ink: str, accent: str) -> str:
+def cover_svg(accent: str, point: tuple[float, float] | None = None) -> str:
     """
-    The chart for the page header (about 140 px tall). Text inside the image would be unreadably small
-    there, so the axes are unlabelled and a caption is shown under it instead (see apply). Curves are
-    computed exactly as in psychrometric_svg: e = RH · eₛ(T) for RH 10–100 %, and the band between
-    e = eₛ − 1.2 and e = eₛ − 0.8 kPa.
+    The chart stretched to the page cover: 0–40 °C across, 0–7.5 kPa up. Curves are the same points as
+    psychrometric_svg; only the scale of the two axes differs, and line widths ignore the stretching.
+    A reading outside the plotted range is left out.
     """
     temps = [T_MIN + i * 0.5 for i in range(int((T_MAX - T_MIN) / 0.5) + 1)]
-    parts = []
-    for t in range(0, 41, 10):  # light grid every 10 °C and 1 kPa
-        (x, y0), (_, y1) = _xy(t, 0), _xy(t, E_MAX)
-        parts.append(
-            f'<line x1="{x:.1f}" y1="{y0:.1f}" x2="{x:.1f}" y2="{y1:.1f}" stroke="{ink}" stroke-opacity="0.12" stroke-width="2"/>'
-        )
-    for e in range(0, 8):
-        (x0, y), (x1, _) = _xy(T_MIN, e), _xy(T_MAX, e)
-        parts.append(
-            f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{x1:.1f}" y2="{y:.1f}" stroke="{ink}" stroke-opacity="0.12" stroke-width="2"/>'
-        )
+    fixed = 'vector-effect="non-scaling-stroke"'
     upper = [(t, saturation_vapour_pressure(t) - 0.8) for t in temps]
-    lower = [(t, saturation_vapour_pressure(t) - 1.2) for t in temps]
     band = [(t, e) for t, e in upper if e > 0]
-    low = [(t, max(e, 0.0)) for t, e in lower if t >= band[0][0]]
+    low = [(t, max(saturation_vapour_pressure(t) - 1.2, 0.0)) for t, _ in band]
     poly = [_xy(t, e) for t, e in band] + [_xy(t, e) for t, e in reversed(low)]
-    parts.append(f'<path d="{_path(poly)} Z" fill="{accent}" fill-opacity="0.28"/>')
+    parts = [f'<path d="{_path(poly)} Z" fill="{accent}" fill-opacity="0.3"/>']
     for rh in range(10, 101, 10):
         pts = [(t, rh / 100 * saturation_vapour_pressure(t)) for t in temps]
-        pts = [(t, e) for t, e in pts if e <= E_MAX]
-        width, opacity = (6, 0.95) if rh == 100 else (3, 0.5)
+        width, opacity = (2.5, 1) if rh == 100 else (1, 0.55)
         parts.append(
-            f'<path d="{_path([_xy(t, e) for t, e in pts])}" fill="none" stroke="{accent}" '
-            f'stroke-width="{width}" stroke-opacity="{opacity}" stroke-linecap="round"/>'
+            f'<path d="{_path([_xy(t, e) for t, e in pts if e <= E_MAX])}" fill="none" stroke="{accent}" '
+            f'stroke-width="{width}" stroke-opacity="{opacity}" {fixed}/>'
         )
-    x0, y0 = _xy(T_MIN, 0)
-    x1, y1 = _xy(T_MAX, E_MAX)
-    parts.append(
-        f'<path d="M{x0:.1f} {y1:.1f} L{x0:.1f} {y0:.1f} L{x1:.1f} {y0:.1f}" fill="none" stroke="{ink}" '
-        'stroke-opacity="0.55" stroke-width="4"/>'
-    )
-    x, y, w, h = L - 4, TOP - 4, W - L - R + 8, H - TOP - B + 8
+    if point and T_MIN <= point[0] <= T_MAX and 0 <= point[1] <= E_MAX:
+        # zero-length lines with round ends stay circles when the chart is stretched
+        x, y = _xy(*point)
+        for colour, width in ((accent, 18), ("#ffffff", 13), (accent, 7)):
+            parts.append(
+                f'<path d="M{x:.1f} {y:.1f} h0.01" stroke="{colour}" stroke-width="{width}" stroke-linecap="round" {fixed}/>'
+            )
+    x, y, w, h = L, TOP, W - L - R, H - TOP - B
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}">'
-        + "".join(parts)
-        + "</svg>"
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}" '
+        f'preserveAspectRatio="none">{"".join(parts)}</svg>'
     )

@@ -8,12 +8,15 @@ from agroclimatic.science.calculations import (
     days_after_sowing,
     germination_percent,
     reading_vpd,
+    saturation_vapour_pressure,
     vpd_band,
 )
 from agroclimatic.science.forecast import batch_stock, lot_outlook
 from agroclimatic.science.weather import alerts as weather_alerts
 from agroclimatic.services.weather import get_site
-from agroclimatic.ui.common import by_date_desc, fmt, header, row, store
+from agroclimatic.ui import theme
+from agroclimatic.ui.common import BatchIndex, by_date_desc, fmt, header, row, store
+from agroclimatic.ui.shell import entry_links
 
 s = store()
 today = date.today()
@@ -36,14 +39,34 @@ def window_mean(rows: list[dict], end: date, key) -> float | None:
     return sum(vals) / len(vals) if vals else None
 
 
-header("Overview", f"{today:%A %d %B %Y}")
+latest = climate[0] if climate else None
+header(
+    "Overview",
+    f"{today:%A %d %B %Y}",
+    # where the latest daily means sit on the chart: vapour pressure e = RH · eₛ(T)
+    point=(latest["tempMean"], latest["humidity"] / 100 * saturation_vapour_pressure(latest["tempMean"]))
+    if latest
+    else None,
+)
+if latest and theme.preferences()[1]:
+    st.caption(
+        f"Dot: latest greenhouse reading, {latest['tempMean']:g} °C at {latest['humidity']:g} % relative humidity. "
+        "Curves: 10–100 % relative humidity, 0–40 °C. Shaded: VPD 0.8–1.2 kPa."
+    )
 
 # Display order; each section is computed further down and written into its box.
-summary_box, attention_box, climate_box, weather_box = (st.container() for _ in range(4))
+summary_box = st.container(key="counts", horizontal=True, gap="medium")
+with st.container(key="phone-entry"):
+    st.subheader("Record data", anchor=False)
+    with st.container(horizontal=True, gap="small"):
+        entry_links()
+main, side = st.container(key="overview").columns([1.5, 1], gap="large")
+attention_box, feed_box = main.container(), main.container()
+climate_box, weather_box = side.container(), side.container()
 
 # --- Greenhouse climate -----------------------------------------------------
-reading = climate[0] if climate else None
-with climate_box, st.container(border=True, key="card-climate"):
+reading = latest
+with climate_box, st.container(key="side-climate"):
     st.subheader("Greenhouse climate", anchor=False)
     if reading:
         v = reading_vpd(reading)
@@ -96,7 +119,7 @@ with climate_box, st.container(border=True, key="card-climate"):
 if site and weather:
     wx_today = next((d for d in weather if d["date"] == today_iso), None)
     ahead = [d for d in weather if d["date"] > today_iso][:3]
-    with weather_box, st.container(border=True, key="card-weather"):
+    with weather_box, st.container(key="side-weather"):
         st.subheader(f"Outdoor weather · {site.name}", anchor=False)
         if wx_today or ahead:
             c = row(4)
@@ -124,21 +147,22 @@ germ = [
 ]
 stocks = [batch_stock(b, counts, deaths, today_iso) for b in active]
 live = [x.live for x in stocks if x.live is not None]
-with summary_box:
-    st.subheader("Nursery summary", anchor=False)
-    k = row(4)
-k[0].metric("Active batches", len(active), help=f"{len(batches) - len(active)} outplanted")
-k[1].metric("Seed lots in stock", len(in_stock), help=f"{sum(x.get('stockKg') or 0 for x in in_stock):.1f} kg in total")
-k[2].metric(
-    "Mean germination",
-    fmt(sum(germ) / len(germ), 1, "%") if germ else "—",
-    help=f"Unweighted mean across {len(germ)} batches with counts" if germ else "No counts yet",
-)
-k[3].metric(
-    "Live seedlings",
-    f"{sum(live):,}" if live else "—",
-    help="Germinated minus recorded deaths, summed over active batches with counts",
-)
+counts_line = [
+    (f"{len(active)}", "active batches", f"{len(batches) - len(active)} outplanted"),
+    (f"{len(in_stock)}", "seed lots in stock", f"{sum(x.get('stockKg') or 0 for x in in_stock):.1f} kg in total"),
+    (
+        fmt(sum(germ) / len(germ), 1, "%") if germ else "—",
+        "mean germination",
+        f"Unweighted mean across {len(germ)} batches with counts" if germ else "No counts yet",
+    ),
+    (
+        f"{sum(live):,}" if live else "—",
+        "live seedlings",
+        "Germinated minus recorded deaths, summed over active batches with counts",
+    ),
+]
+for value, label, explain in counts_line:
+    summary_box.markdown(f"**{value}** {label}", help=explain, width="content")
 
 # --- Needs attention -------------------------------------------------------
 alerts: list[tuple[str, str, str]] = []  # (level, text, page)
@@ -248,7 +272,7 @@ if low:
         ("warn", "Seed stock lasts under 3 months at the current rate: " + ", ".join(low), "app_pages/stock.py")
     )
 
-with attention_box, st.container(border=True, key="card-attention"):
+with attention_box, st.container(key="attention"):
     st.subheader("Needs attention", anchor=False)
     if not alerts:
         st.success("Nothing flagged from your records.")
@@ -267,10 +291,77 @@ with attention_box, st.container(border=True, key="card-attention"):
         st.markdown(f"**{'Critical' if level == 'critical' else 'Warning'}.** {text}")
         st.page_link(page, label=f"Open {titles[page]}")
 
-# --- Quick entry -----------------------------------------------------------
-st.subheader("Record new data", anchor=False)
-q = row(4)
-q[0].page_link("app_pages/germination.py", label="Germination count")
-q[1].page_link("app_pages/environment.py", label="Climate reading")
-q[2].page_link("app_pages/morphometrics.py", label="Growth measurement")
-q[3].page_link("app_pages/batches.py", label="New batch")
+# --- Latest records ---------------------------------------------------------
+name = BatchIndex(s).label
+
+
+def about(r: dict) -> str:
+    return name(r.get("batchId"), r.get("legacyBatchLabel"))
+
+
+feed: list[tuple[str, str, str, str]] = []  # (date, what happened, page label, page)
+feed += [
+    (c["date"], f"**{c['count']:,} germinated** in {about(c)}", "Germination", "app_pages/germination.py")
+    for c in counts
+]
+feed += [
+    (
+        m["date"],
+        f"**{m['count']:,} died** in {about(m)}, cause: {m['causeCode'].lower()}",
+        "Survival",
+        "app_pages/mortality.py",
+    )
+    for m in deaths
+]
+feed += [
+    (
+        g["date"],
+        f"**{g['avgHeightCm']:g} cm mean height**, {g['avgRCDmm']:g} mm root collar in {about(g)} (n = {g['sampleSize']})",
+        "Growth",
+        "app_pages/morphometrics.py",
+    )
+    for g in s.list("growthMeasurements")
+]
+feed += [
+    (w["date"], f"**{w['volumeL']:g} L of water** on {about(w)}", "Irrigation", "app_pages/irrigation.py")
+    for w in s.list("irrigationEvents")
+]
+feed += [
+    (
+        x["date"],
+        f"**{x['pestDiseaseName']}** seen in {about(x)}, {x['incidencePercentage']:g} % of plants",
+        "Treatments",
+        "app_pages/treatments.py",
+    )
+    for x in pests
+]
+feed += [
+    (
+        b["sowingDate"],
+        f"**{b['batchNumber']} sown**" + (f", {b['seedsSown']:,} seeds" if b.get("seedsSown") else ""),
+        "Batches",
+        "app_pages/batches.py",
+    )
+    for b in batches
+    if b.get("sowingDate")
+]
+if reading:  # one line for climate: a daily reading would crowd out everything else
+    feed.append(
+        (
+            reading["date"],
+            f"**{reading['tempMean']:g} °C and {reading['humidity']:g} % humidity** in the greenhouse",
+            "Climate",
+            "app_pages/environment.py",
+        )
+    )
+feed = sorted((f for f in feed if f[0] <= today_iso), key=lambda f: f[0], reverse=True)[:10]
+
+with feed_box, st.container(key="feed", gap=None):
+    st.subheader("Latest records", anchor=False)
+    if not feed:
+        st.write("Nothing recorded yet. Add your first batch, then its counts and measurements appear here by date.")
+        st.page_link("app_pages/batches.py", label="Add a batch")
+    for i, (day, text, label, page) in enumerate(feed):
+        with st.container(key=f"feed-{i}", horizontal=True, vertical_alignment="center"):
+            st.markdown(f"{text}  \n:gray[{date.fromisoformat(day):%d %b %Y}]")
+            st.page_link(page, label=label)

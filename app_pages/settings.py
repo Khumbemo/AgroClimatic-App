@@ -44,8 +44,8 @@ with appearance_tab:
             "Psychrometric chart in page headers",
             value=background,
             key="theme-bg",
-            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, shown at the right of each "
-            "page header on screens at least 1000 px wide",
+            help="Relative-humidity curves (Tetens equation) and the 0.8–1.2 kPa VPD band, drawn across the "
+            "top of each page; the Overview marks your latest greenhouse reading on it",
         )
         if (picked, show_bg, picked_mode) != (current, background, mode_):
             theme.choose(picked, show_bg, picked_mode)
