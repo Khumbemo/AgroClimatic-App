@@ -34,7 +34,7 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 
 Settings → Appearance offers five colour themes (Slate, Forest, Herbarium, Hydrology, High
 contrast), each with a light and a dark version that follows the device or the ⋮ menu. All meet
-WCAG AAA contrast for text. A faint psychrometric chart can be shown at the right of each page
+WCAG AAA contrast for text. A small psychrometric chart is shown at the right of each page
 header on wide screens. It plots relative-humidity curves from the Tetens equation and the
 0.8–1.2 kPa VPD band. The choice is remembered in the browser.
 
