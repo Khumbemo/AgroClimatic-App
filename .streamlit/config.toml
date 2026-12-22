@@ -1,38 +1,52 @@
-# Plain, neutral theme for a measurement and analysis tool: white or near-black background,
-# grey borders on every input, one restrained blue accent, no decorative icons.
+# Default theme "Glasshouse" (agroclimatic/ui/theme.py holds the others): white or true black, one
+# leaf-green accent. Atkinson Hyperlegible Next (SIL Open Font License, bundled in static/) keeps
+# 0/O and 1/l/I apart in batch numbers and readings, and needs no internet connection.
 [theme]
-primaryColor = "#1e4d72"
-font = "sans-serif"
-headingFont = "sans-serif"
+primaryColor = "#0b6b4b"
+font = "Atkinson, sans-serif"
+headingFont = "Atkinson, sans-serif"
 codeFont = "monospace"
-headingFontWeights = [600, 600, 600, 600, 600, 600]
-metricValueFontWeight = 500
-baseRadius = "small"
-buttonRadius = "small"
+headingFontWeights = [750, 700, 700, 700, 700, 700]
+metricValueFontWeight = 650
+baseRadius = "medium"
+buttonRadius = "full"
 showWidgetBorder = true
 linkUnderline = false
 
+[[theme.fontFaces]]
+family = "Atkinson"
+url = "app/static/atkinson-next.woff2"
+weight = "200 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Atkinson"
+url = "app/static/atkinson-next-italic.woff2"
+weight = "200 800"
+style = "italic"
+
 [theme.light]
-primaryColor = "#1e4d72"
+primaryColor = "#0b6b4b"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5f7"
-textColor = "#1b2330"
-borderColor = "#d0d5dc"
-dataframeBorderColor = "#d0d5dc"
-dataframeHeaderBackgroundColor = "#eef1f4"
-linkColor = "#1e4d72"
+secondaryBackgroundColor = "#eff5f2"
+textColor = "#0e1512"
+borderColor = "#d3dcd7"
+dataframeBorderColor = "#d3dcd7"
+dataframeHeaderBackgroundColor = "#eff5f2"
+linkColor = "#0b6b4b"
 
 [theme.dark]
-primaryColor = "#7fb3e0"
-backgroundColor = "#111418"
-secondaryBackgroundColor = "#1a1f26"
-textColor = "#e4e7eb"
-borderColor = "#2e353f"
-dataframeBorderColor = "#2e353f"
-dataframeHeaderBackgroundColor = "#1a1f26"
-linkColor = "#7fb3e0"
+primaryColor = "#5cc99d"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#121a16"
+textColor = "#e8eeeb"
+borderColor = "#2b3631"
+dataframeBorderColor = "#2b3631"
+dataframeHeaderBackgroundColor = "#121a16"
+linkColor = "#5cc99d"
 
 [server]
+enableStaticServing = true
 headless = true
 
 [browser]

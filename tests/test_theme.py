@@ -58,7 +58,7 @@ def test_logo_is_valid_svg_in_the_theme_colour():
             assert svg.startswith("<svg") and svg.endswith("</svg>")
             assert "NaN" not in svg and not re.search(r"\binf\b", svg)
     assert theme.THEMES["Forest"].light.primary in theme.icon(theme.THEMES["Forest"].light)
-    assert Path(ROOT / "assets/icon.svg").read_text().strip() == theme.icon(theme.THEMES["Slate"].light)
+    assert Path(ROOT / "assets/icon.svg").read_text().strip() == theme.icon(theme.THEMES[theme.DEFAULT].light)
 
 
 def test_choosing_a_theme_in_settings(tmp_path):
@@ -75,7 +75,7 @@ def test_choosing_a_theme_in_settings(tmp_path):
         at.switch_page("app_pages/settings.py")
         at.run()
         assert not at.exception, [e.value for e in at.exception]
-        assert at.session_state["_theme"] == ("Slate", True, "device")
+        assert at.session_state["_theme"] == (theme.DEFAULT, True, "device")
         at.selectbox(key="theme-pick").set_value("Herbarium").run()
         assert not at.exception, [e.value for e in at.exception]
         assert at.session_state["_theme"] == ("Herbarium", True, "device")
@@ -96,11 +96,24 @@ def test_cookie_value_is_validated():
         assert not re.fullmatch(r"([A-Za-z ]{1,40})\|([01])", bad) or bad.split("|")[0] not in theme.THEMES
 
 
-def test_header_chart_draws_the_same_computed_curves_without_text():
-    full, small = theme.psychrometric_svg("#000000", "#1e4d72"), theme.header_svg("#000000", "#1e4d72")
-    assert "<text" not in small
+def test_cover_draws_the_same_computed_curves_and_marks_the_reading():
+    full = theme.psychrometric_svg("#000000", "#1e4d72")
+    point = (20.0, 0.5 * saturation_vapour_pressure(20))
+    small = theme.cover_svg("#1e4d72", point)
     big_curves = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#000000" stroke-width', full)
-    small_curves = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#1e4d72"', small)
-    assert small_curves == big_curves  # RH 10 … 100 %, point for point
+    assert re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#1e4d72"', small) == big_curves
     band = re.findall(r'<path d="(M[^"]+) Z" fill="#1e4d72"', small)
     assert len(band) == 1 and band[0] in full
+    x, y = theme._xy(*point)
+    assert small.count(f"M{x:.1f} {y:.1f} h0.01") == 3
+    assert "h0.01" not in theme.cover_svg("#1e4d72", (45.0, 1.0))  # off the chart
+
+
+def test_every_page_is_reachable_from_the_frame():
+    from agroclimatic.ui import shell
+
+    app = (ROOT / "app.py").read_text()
+    for file in (ROOT / "app_pages").glob("*.py"):
+        assert f'"{file.name}"' in app
+    for _, file in shell.ENTRY:
+        assert (ROOT / "app_pages" / file).exists()

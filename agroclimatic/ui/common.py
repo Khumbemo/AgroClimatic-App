@@ -13,6 +13,7 @@ from ..data.fields import TABULAR
 from ..data.schema import RecordInvalid
 from ..data.seed import seed_once
 from ..data.store import DEFAULT_PATH, DEFAULT_WORKSPACE, Store, open_store
+from . import theme
 
 # ---------------------------------------------------------------------------
 # Store
@@ -292,8 +293,9 @@ def by_date_desc(rows: Iterable[dict], field: str = "date") -> list[dict]:
     return sorted(rows, key=lambda r: (r.get(field) or "", r.get("createdAt", "")), reverse=True)
 
 
-def header(title: str, subtitle: str | None = None) -> None:
-    """Page title and a one-line description, set off from the content by a hairline."""
+def header(title: str, subtitle: str | None = None, point: tuple[float, float] | None = None) -> None:
+    """Page cover: title and one-line description over the psychrometric chart, optionally marking a reading."""
+    theme.cover(point)
     with st.container(key="page-header"):
         st.title(title, anchor=False)
         if subtitle:
