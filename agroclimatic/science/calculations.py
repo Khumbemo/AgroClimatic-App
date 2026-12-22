@@ -27,6 +27,28 @@ def days_after_sowing(obs_date: str, sowing_date: str) -> int:
     return (date.fromisoformat(obs_date) - date.fromisoformat(sowing_date)).days
 
 
+FIRST_COUNT_DAYS = 180
+COUNT_GAP_DAYS = 60
+
+
+def late_counts(counts: Iterable[DailyCount], sowing_date: str) -> list[tuple[str, int, int | None]]:
+    """Counts so late that the date is probably mistyped: (date, days after sowing, days since last count).
+
+    Rule of thumb for data checking, not a biological limit: a first count more than 180 days
+    after sowing, or a later one more than 60 days after the count before it. Counts of zero are
+    never reported (they do not affect the indices) but do show that the batch was being watched.
+    """
+    out: list[tuple[str, int, int | None]] = []
+    previous = None
+    for c in sorted(counts, key=lambda c: c["date"]):
+        gap = days_after_sowing(c["date"], previous) if previous else None
+        day = days_after_sowing(c["date"], sowing_date)
+        if c["count"] > 0 and (day > FIRST_COUNT_DAYS if gap is None else gap > COUNT_GAP_DAYS):
+            out.append((c["date"], day, gap))
+        previous = c["date"]
+    return out
+
+
 def _day_index(obs_date: str, sowing_date: str) -> int:
     """Day index for rate formulas; a count on or before sowing is treated as day 1."""
     return max(1, days_after_sowing(obs_date, sowing_date))

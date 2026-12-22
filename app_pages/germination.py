@@ -6,6 +6,7 @@ from agroclimatic.science.calculations import (
     germination_energy,
     germination_percent,
     germination_speed_index,
+    late_counts,
     mean_germination_time,
 )
 from agroclimatic.science.germination_curve import coolbear_t50, fit_log_logistic
@@ -60,6 +61,20 @@ m[0].metric("Germination", fmt(gp, 1, "%"), help=f"Σn / N × 100 · {total} see
 m[1].metric("Energy (day 7)", fmt(ge, 1, "%"), help="% of seeds sown that germinated by day 7 after sowing")
 m[2].metric("Speed index", fmt(gsi, 2, "seeds d⁻¹"), help="Maguire (1962): Σ(nᵢ / tᵢ)")
 m[3].metric("Mean germination time", fmt(mgt, 1, "days"), help="Σ(tᵢ·nᵢ) / Σnᵢ")
+late = late_counts(counts, sowing) if sowing else []
+
+
+def lateness(day: int, gap: int | None) -> str:
+    return f"{day} days after sowing" + (f" and {gap} days after the count before it" if gap is not None else "")
+
+
+if late:
+    st.warning(
+        "Check the date of "
+        + "; ".join(f"the count on {d}, {lateness(day, gap)}" for d, day, gap in late)
+        + ". A late count raises the mean germination time and changes the fitted curve. "
+        "If a date is wrong, correct it in the table below."
+    )
 ci = wilson(total, n0) if n0 and counts else None
 if ci:
     st.caption(
@@ -94,6 +109,18 @@ if t50 is not None:
             "A germination curve is fitted once there are at least five counts after sowing (three parameters need spare points to estimate their error)."
         )
 
+
+def save_count(record: dict) -> None:
+    if save(lambda: s.add("germinationCounts", record), "Count saved"):
+        st.session_state.pop("late-count", None)
+        st.rerun()
+
+
+pending = st.session_state.get("late-count")
+if pending and (pending["batchId"] != batch_id or not sowing):
+    del st.session_state["late-count"]  # the question no longer applies
+    pending = None
+
 with st.form("new-count", clear_on_submit=True):
     st.markdown(f"**New count · {batch['batchNumber']}**")
     c = row(3, align="bottom")
@@ -104,9 +131,29 @@ with st.form("new-count", clear_on_submit=True):
             st.error("Enter the number of newly germinated seeds.")
         elif sowing and days_after_sowing(iso(d), sowing) < 0:
             st.error("The count date is before the batch was sown.")
-        elif save(
-            lambda: s.add("germinationCounts", {"batchId": batch_id, "date": iso(d), "count": int(n)}), "Count saved"
-        ):
+        else:
+            record = {"batchId": batch_id, "date": iso(d), "count": int(n)}
+            pending = None
+            st.session_state.pop("late-count", None)
+            if sowing and any(x[0] == record["date"] for x in late_counts([*counts, record], sowing)):
+                pending = st.session_state["late-count"] = record
+            else:
+                save_count(record)
+
+if pending:
+    day = days_after_sowing(pending["date"], sowing)
+    before = max((c["date"] for c in counts if c["date"] <= pending["date"]), default=None)
+    gap = days_after_sowing(pending["date"], before) if before else None
+    with st.container(border=True):
+        st.warning(
+            f"Not saved yet. {pending['count']} germinated on {pending['date']} is {lateness(day, gap)}. "
+            "Is the date right?"
+        )
+        c = st.columns(2)
+        if c[0].button("Save with this date", type="primary", width="stretch"):
+            save_count(pending)
+        if c[1].button("Discard this count", width="stretch"):
+            del st.session_state["late-count"]
             st.rerun()
 
 if counts:
