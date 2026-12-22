@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..science.calculations import vpd
+from ..science.calculations import reading_vpd
 
 
 @dataclass
@@ -80,7 +80,7 @@ def build_context(s: Snapshot) -> str:
     c = _latest(s.climate)
     lines.append(
         f"Latest climate reading {c['date']}: T {c['tempMin']:g}–{c['tempMax']:g} °C (mean {c['tempMean']:g}), "
-        f"RH {c['humidity']:g} %, VPD {vpd(c['tempMean'], c['humidity']):.2f} kPa, PAR {c['lightIntensity']:g}, "
+        f"RH {c['humidity']:g} %, VPD {reading_vpd(c):.2f} kPa, PAR {c['lightIntensity']:g}, "
         f"photoperiod {c['photoperiod']:g} h"
         if c
         else "No climate readings recorded."

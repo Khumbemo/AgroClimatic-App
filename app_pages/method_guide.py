@@ -53,7 +53,7 @@ with st.container(horizontal=True, gap="medium"):
 
 rec = recommend(objective, life_form, gradients, hard, uniform, pattern, large, two_factors=two)
 
-with st.container(border=True):
+with st.container(border=True, key="card-recommendation"):
     st.caption("Recommended design")
     st.subheader(rec.title, anchor=False)
     st.write(rec.why)

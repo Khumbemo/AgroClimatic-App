@@ -258,7 +258,7 @@ def record_table(
                         flash("Changes saved.")
                         st.rerun()
     else:
-        st.caption("Select a row to edit it, or rows to delete them. Use the table toolbar to search or download CSV.")
+        st.caption("Select rows to edit or delete them; search and CSV download are in the table toolbar.")
 
 
 def observations_from_table(df: pd.DataFrame, columns: dict[str, str]) -> tuple[list[dict], int]:
@@ -293,9 +293,11 @@ def by_date_desc(rows: Iterable[dict], field: str = "date") -> list[dict]:
 
 
 def header(title: str, subtitle: str | None = None) -> None:
-    st.title(title)
-    if subtitle:
-        st.caption(subtitle)
+    """Page title and a one-line description, set off from the content by a hairline."""
+    with st.container(key="page-header"):
+        st.title(title, anchor=False)
+        if subtitle:
+            st.caption(subtitle)
     show_flash()
 
 

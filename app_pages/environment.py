@@ -1,6 +1,12 @@
 import streamlit as st
 
-from agroclimatic.science.calculations import daily_light_integral, dew_point, growing_degree_days, vpd, vpd_band
+from agroclimatic.science.calculations import (
+    daily_light_integral,
+    dew_point,
+    growing_degree_days,
+    reading_vpd,
+    vpd_band,
+)
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import (
     by_date_desc,
@@ -15,6 +21,7 @@ from agroclimatic.ui.common import (
     store,
     today,
 )
+from agroclimatic.ui.logger_import import logger_import
 
 s = store()
 logs = by_date_desc(s.list("climateReadings"))
@@ -22,13 +29,22 @@ header("Greenhouse climate", "Daily greenhouse readings: temperature, humidity, 
 
 if logs:
     r = logs[0]
-    v = vpd(r["tempMean"], r["humidity"])
+    v = reading_vpd(r)
     c = row(4)
     c[0].metric(
         "Mean temperature", fmt(r["tempMean"], 1, "°C"), help=f"{r['tempMin']:g}–{r['tempMax']:g} °C on {r['date']}"
     )
     c[1].metric("Relative humidity", fmt(r["humidity"], 0, "%"))
-    c[2].metric("VPD", fmt(v, 2, "kPa"), help=f"{vpd_band(v).label}. Tetens equation at the mean temperature.")
+    c[2].metric(
+        "VPD",
+        fmt(v, 2, "kPa"),
+        help=f"{vpd_band(v).label}. "
+        + (
+            "Mean of the logged readings (Tetens)."
+            if r.get("vpdMean") is not None
+            else "Tetens equation at the mean temperature."
+        ),
+    )
     c[3].metric("Dew point", fmt(dew_point(r["tempMean"], r["humidity"]), 1, "°C"), help="Magnus formula")
 
 chron = list(reversed(logs))[-60:]
@@ -56,7 +72,7 @@ if len(chron) >= 2:
         charts.show(
             charts.lines(
                 dates,
-                {"VPD": [round(vpd(r["tempMean"], r["humidity"]), 2) for r in chron]},
+                {"VPD": [round(reading_vpd(r), 2) for r in chron]},
                 "VPD (kPa)",
                 hover_unit=" kPa",
                 height=240,
@@ -100,6 +116,9 @@ with st.expander("New climate reading", expanded=not logs):
                 ):
                     st.rerun()
 
+with st.expander("Import a data-logger file"):
+    logger_import(s, logs)
+
 t_base = st.number_input(
     "Base temperature for growing degree days (°C)",
     value=10.0,
@@ -114,8 +133,8 @@ record_table(
         "T max (°C)": "tempMax",
         "T mean (°C)": "tempMean",
         "RH (%)": "humidity",
-        "VPD (kPa)": lambda r: round(vpd(r["tempMean"], r["humidity"]), 2),
-        "VPD band": lambda r: vpd_band(vpd(r["tempMean"], r["humidity"])).label,
+        "VPD (kPa)": lambda r: round(reading_vpd(r), 2),
+        "VPD band": lambda r: vpd_band(reading_vpd(r)).label,
         "Dew point (°C)": lambda r: (
             round(dp, 1) if (dp := dew_point(r["tempMean"], r["humidity"])) is not None else None
         ),
@@ -126,6 +145,7 @@ record_table(
         ),
         "GDD": lambda r: round(growing_degree_days(r["tempMax"], r["tempMin"], t_base), 1),
         "CO₂ (ppm)": "co2",
+        "Source": lambda r: f"logger, {r['readings']} readings" if r.get("readings") else "manual",
     },
     "climateReadings",
     "climate",

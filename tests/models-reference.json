@@ -1,0 +1,408 @@
+{
+"rcbd_rows": [
+{
+"block": 1,
+"treatment": "Control",
+"successes": 20,
+"trials": 50
+},
+{
+"block": 1,
+"treatment": "Cold strat",
+"successes": 39,
+"trials": 50
+},
+{
+"block": 1,
+"treatment": "GA3",
+"successes": 26,
+"trials": 50
+},
+{
+"block": 1,
+"treatment": "Scarified",
+"successes": 31,
+"trials": 50
+},
+{
+"block": 2,
+"treatment": "Control",
+"successes": 25,
+"trials": 50
+},
+{
+"block": 2,
+"treatment": "Cold strat",
+"successes": 36,
+"trials": 50
+},
+{
+"block": 2,
+"treatment": "GA3",
+"successes": 38,
+"trials": 50
+},
+{
+"block": 2,
+"treatment": "Scarified",
+"successes": 27,
+"trials": 50
+},
+{
+"block": 3,
+"treatment": "Control",
+"successes": 26,
+"trials": 50
+},
+{
+"block": 3,
+"treatment": "Cold strat",
+"successes": 30,
+"trials": 50
+},
+{
+"block": 3,
+"treatment": "GA3",
+"successes": 34,
+"trials": 50
+},
+{
+"block": 3,
+"treatment": "Scarified",
+"successes": 29,
+"trials": 50
+},
+{
+"block": 4,
+"treatment": "Control",
+"successes": 17,
+"trials": 50
+},
+{
+"block": 4,
+"treatment": "Cold strat",
+"successes": 28,
+"trials": 50
+},
+{
+"block": 4,
+"treatment": "GA3",
+"successes": 34,
+"trials": 50
+},
+{
+"block": 4,
+"treatment": "Scarified",
+"successes": 35,
+"trials": 50
+},
+{
+"block": 5,
+"treatment": "Control",
+"successes": 27,
+"trials": 50
+},
+{
+"block": 5,
+"treatment": "Cold strat",
+"successes": 40,
+"trials": 50
+},
+{
+"block": 5,
+"treatment": "GA3",
+"successes": 42,
+"trials": 50
+},
+{
+"block": 5,
+"treatment": "Scarified",
+"successes": 32,
+"trials": 50
+}
+],
+"rcbd": {
+"lr": 38.57213394119044,
+"deviance": 22.66410594561666,
+"phi": 1.8799740982711575
+},
+"fact_rows": [
+{
+"block": 1,
+"treatment": "A1",
+"subTreatment": "B1",
+"successes": 13,
+"trials": 40
+},
+{
+"block": 1,
+"treatment": "A1",
+"subTreatment": "B2",
+"successes": 21,
+"trials": 40
+},
+{
+"block": 1,
+"treatment": "A2",
+"subTreatment": "B1",
+"successes": 20,
+"trials": 40
+},
+{
+"block": 1,
+"treatment": "A2",
+"subTreatment": "B2",
+"successes": 27,
+"trials": 40
+},
+{
+"block": 1,
+"treatment": "A3",
+"subTreatment": "B1",
+"successes": 17,
+"trials": 40
+},
+{
+"block": 1,
+"treatment": "A3",
+"subTreatment": "B2",
+"successes": 32,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A1",
+"subTreatment": "B1",
+"successes": 13,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A1",
+"subTreatment": "B2",
+"successes": 22,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A2",
+"subTreatment": "B1",
+"successes": 25,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A2",
+"subTreatment": "B2",
+"successes": 25,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A3",
+"subTreatment": "B1",
+"successes": 22,
+"trials": 40
+},
+{
+"block": 2,
+"treatment": "A3",
+"subTreatment": "B2",
+"successes": 35,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A1",
+"subTreatment": "B1",
+"successes": 15,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A1",
+"subTreatment": "B2",
+"successes": 20,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A2",
+"subTreatment": "B1",
+"successes": 22,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A2",
+"subTreatment": "B2",
+"successes": 33,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A3",
+"subTreatment": "B1",
+"successes": 29,
+"trials": 40
+},
+{
+"block": 3,
+"treatment": "A3",
+"subTreatment": "B2",
+"successes": 35,
+"trials": 40
+}
+],
+"fact": {
+"Factor A": 42.462296118573306,
+"Factor B": 33.96137680209877,
+"A \u00d7 B": 4.504712077694398
+},
+"emm": {
+"Control": 45.97315897547598,
+"Cold strat": 69.41149733803444,
+"GA3": 69.81374675781981,
+"Scarified": 61.75260251143577
+},
+"rm": {
+"plots": [
+{
+"plotNo": 1,
+"block": 1,
+"treatment": "T1"
+},
+{
+"plotNo": 2,
+"block": 1,
+"treatment": "T2"
+},
+{
+"plotNo": 3,
+"block": 1,
+"treatment": "T3"
+},
+{
+"plotNo": 4,
+"block": 1,
+"treatment": "T4"
+},
+{
+"plotNo": 5,
+"block": 2,
+"treatment": "T1"
+},
+{
+"plotNo": 6,
+"block": 2,
+"treatment": "T2"
+},
+{
+"plotNo": 7,
+"block": 2,
+"treatment": "T3"
+},
+{
+"plotNo": 8,
+"block": 2,
+"treatment": "T4"
+},
+{
+"plotNo": 9,
+"block": 3,
+"treatment": "T1"
+},
+{
+"plotNo": 10,
+"block": 3,
+"treatment": "T2"
+},
+{
+"plotNo": 11,
+"block": 3,
+"treatment": "T3"
+},
+{
+"plotNo": 12,
+"block": 3,
+"treatment": "T4"
+},
+{
+"plotNo": 13,
+"block": 4,
+"treatment": "T1"
+},
+{
+"plotNo": 14,
+"block": 4,
+"treatment": "T2"
+},
+{
+"plotNo": 15,
+"block": 4,
+"treatment": "T3"
+},
+{
+"plotNo": 16,
+"block": 4,
+"treatment": "T4"
+}
+],
+"series": [
+{
+"1": 5.6404726140357555,
+"2": 5.061077813796763,
+"3": 6.3129722578824525,
+"4": 5.282122663030915,
+"5": 3.8208499344257265,
+"6": 4.401845049790176,
+"7": 7.838556548245107,
+"8": 6.33244605432136,
+"9": 4.378707314791553,
+"10": 7.868485847971915,
+"11": 8.383582391303426,
+"12": 7.092872363587059,
+"13": 7.4305687641452725,
+"14": 8.150771141461904,
+"15": 9.053977264488163,
+"16": 6.973120271236798
+},
+{
+"1": 8.045835064072588,
+"2": 9.259779270067568,
+"3": 11.350822931848363,
+"4": 9.351718278993962,
+"5": 3.9088242531457555,
+"6": 5.4371965060980685,
+"7": 9.01036433185694,
+"8": 7.523521803121059,
+"9": 8.817833869899951,
+"10": 9.982780368531772,
+"11": 11.00626288350606,
+"12": 13.563079653562847,
+"13": 9.436290916317127,
+"14": 11.08871244883266,
+"15": 14.550348192884048,
+"16": 10.931098433294878
+},
+{
+"1": 9.799887058294864,
+"2": 14.921177557586027,
+"3": 15.26110097016492,
+"4": 14.004539947619875,
+"5": 6.252717154902848,
+"6": 10.068111755178904,
+"7": 15.606555395374194,
+"8": 11.923641834176353,
+"9": 8.39799179706665,
+"10": 14.120884398879262,
+"11": 17.002166358477368,
+"12": 16.77601345843354,
+"13": 8.901751030353267,
+"14": 16.20807743000288,
+"15": 15.624166379831227,
+"16": 12.050582514804809
+}
+]
+}
+}

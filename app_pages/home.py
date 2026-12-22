@@ -7,7 +7,7 @@ from agroclimatic.science.calculations import (
     daily_light_integral,
     days_after_sowing,
     germination_percent,
-    vpd,
+    reading_vpd,
     vpd_band,
 )
 from agroclimatic.science.forecast import batch_stock, lot_outlook
@@ -43,10 +43,10 @@ summary_box, attention_box, climate_box, weather_box = (st.container() for _ in 
 
 # --- Greenhouse climate -----------------------------------------------------
 reading = climate[0] if climate else None
-with climate_box, st.container(border=True):
+with climate_box, st.container(border=True, key="card-climate"):
     st.subheader("Greenhouse climate", anchor=False)
     if reading:
-        v = vpd(reading["tempMean"], reading["humidity"])
+        v = reading_vpd(reading)
         band = vpd_band(v)
         st.caption(f"Latest reading · {reading['date']}" + (" · example data" if reading.get("isExample") else ""))
         c = row(4)
@@ -77,7 +77,7 @@ with climate_box, st.container(border=True):
         last = date.fromisoformat(reading["date"])
         prev = last - timedelta(days=7)
         t_now, t_prev = (window_mean(climate, d, lambda r: r["tempMean"]) for d in (last, prev))
-        v_now, v_prev = (window_mean(climate, d, lambda r: vpd(r["tempMean"], r["humidity"])) for d in (last, prev))
+        v_now, v_prev = (window_mean(climate, d, lambda r: reading_vpd(r)) for d in (last, prev))
         if t_prev is not None:
             c = row(2)
             c[0].metric(
@@ -96,7 +96,7 @@ with climate_box, st.container(border=True):
 if site and weather:
     wx_today = next((d for d in weather if d["date"] == today_iso), None)
     ahead = [d for d in weather if d["date"] > today_iso][:3]
-    with weather_box, st.container(border=True):
+    with weather_box, st.container(border=True, key="card-weather"):
         st.subheader(f"Outdoor weather · {site.name}", anchor=False)
         if wx_today or ahead:
             c = row(4)
@@ -173,7 +173,7 @@ if due_soon:
         )
     )
 if reading:
-    v = vpd(reading["tempMean"], reading["humidity"])
+    v = reading_vpd(reading)
     band = vpd_band(v)
     if band.tone in ("critical", "water"):
         alerts.append(
@@ -184,7 +184,7 @@ if reading:
             )
         )
     recent = [r for r in climate[:7] if days_after_sowing(reading["date"], r["date"]) < 7]
-    outside = [r for r in recent if not 0.4 <= vpd(r["tempMean"], r["humidity"]) <= 1.6]
+    outside = [r for r in recent if not 0.4 <= reading_vpd(r) <= 1.6]
     if len(outside) >= 3:
         alerts.append(
             (
@@ -248,7 +248,7 @@ if low:
         ("warn", "Seed stock lasts under 3 months at the current rate: " + ", ".join(low), "app_pages/stock.py")
     )
 
-with attention_box, st.container(border=True):
+with attention_box, st.container(border=True, key="card-attention"):
     st.subheader("Needs attention", anchor=False)
     if not alerts:
         st.success("Nothing flagged from your records.")

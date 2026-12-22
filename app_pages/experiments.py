@@ -13,6 +13,7 @@ from agroclimatic.services.ai import ai_enabled, suggest_design
 from agroclimatic.ui import charts
 from agroclimatic.ui.common import flash, header, row, save, store
 from agroclimatic.ui.trial_extras import covariance, rank_tests, replicate_planner, scatter_fit
+from agroclimatic.ui.trial_models import binomial_section, repeated_section
 
 s = store()
 header(
@@ -588,6 +589,13 @@ with results_tab:
                 file_name=f"{exp['name']}-{var['name']}.tsv",
                 mime="text/tab-separated-values",
             )
+
+        if variables:
+            st.markdown("**More models**")
+            with st.expander("Counts out of a total: binomial model (germination, survival)"):
+                binomial_section(exp, variables, level_label)
+            with st.expander("Repeated measurements over time: mixed model"):
+                repeated_section(exp, variables, level_label)
 
 st.divider()
 with st.popover("Delete experiment"):

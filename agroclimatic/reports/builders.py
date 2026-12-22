@@ -21,9 +21,9 @@ from ..science.calculations import (
     germination_speed_index,
     growing_degree_days,
     mean_germination_time,
+    reading_vpd,
     relative_growth_rate,
     sturdiness_quotient,
-    vpd,
     vpd_band,
 )
 from ..science.germination_curve import coolbear_t50, fit_log_logistic
@@ -636,7 +636,7 @@ def nursery_report(store: Store, today: date | None = None) -> Report:
     r.add(Heading("Greenhouse climate, last 30 days"))
     if recent:
         lit = [x for x in recent if x["lightIntensity"] and x["photoperiod"]]
-        vpds = [vpd(x["tempMean"], x["humidity"]) for x in recent]
+        vpds = [reading_vpd(x) for x in recent]
         series = {
             "Mean temperature (°C)": [x["tempMean"] for x in recent],
             "Minimum temperature (°C)": [x["tempMin"] for x in recent],
@@ -729,7 +729,9 @@ def nursery_report(store: Store, today: date | None = None) -> Report:
             "deficit is computed from the daily mean temperature and relative humidity with the Tetens (1930) "
             "saturation vapour pressure, es = 0.61078·exp(17.27T/(T + 237.3)) kPa; because es is convex in T this "
             "tends to underestimate the mean of instantaneous VPD on days with a wide temperature range (FAO-56 "
-            "averages es at Tmax and Tmin; Allen et al. 1998). Daily light integral = PAR × photoperiod × 3600/10⁶ "
+            "averages es at Tmax and Tmin; Allen et al. 1998). For days imported from a data logger, VPD is instead "
+            "computed for every reading and time-averaged, and the light integral is the time integral of PAR, which "
+            "avoids that bias. Daily light integral = PAR × photoperiod × 3600/10⁶ "
             "mol m⁻² d⁻¹. Growing degree-days = max(0, (Tmax + Tmin)/2 − 10 °C) summed over days. SD is the sample "
             "standard deviation (n − 1).",
             small=True,

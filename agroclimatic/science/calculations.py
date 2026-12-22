@@ -120,6 +120,16 @@ def dew_point(temp_c: float, rh: float) -> float | None:
     return 237.3 * gamma / (17.27 - gamma)
 
 
+def reading_vpd(reading: dict) -> float:
+    """
+    Daily VPD of a climate record (kPa): the mean of logged per-reading VPD when the day came from a
+    data logger, otherwise VPD at the daily mean temperature and humidity.
+    """
+    if reading.get("vpdMean") is not None:
+        return float(reading["vpdMean"])
+    return vpd(reading["tempMean"], reading["humidity"])
+
+
 def daily_light_integral(par_umol: float, photoperiod_h: float) -> float:
     """Daily light integral (mol m⁻² d⁻¹) from PAR (µmol m⁻² s⁻¹) and photoperiod (h)."""
     return par_umol * photoperiod_h * 3600 / 1_000_000

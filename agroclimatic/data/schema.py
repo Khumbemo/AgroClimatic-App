@@ -139,6 +139,17 @@ class GrowthMeasurement(Linked):
     rootDryWeight: Num(0.0001, 100000) | None = None
 
 
+class PlantMeasurement(Linked):
+    """One tagged seedling measured on one date (individual-plant data, so variation can be reported)."""
+
+    date: IsoDate
+    plant: Required(40)
+    heightCm: Num(0.01, 1000)
+    rcdMm: Num(0.01, 500) | None = None
+    shootDryWeight: Num(0.0001, 100000) | None = None
+    rootDryWeight: Num(0.0001, 100000) | None = None
+
+
 class ClimateReading(Record):
     greenhouseId: Ref = None
     date: IsoDate
@@ -149,6 +160,12 @@ class ClimateReading(Record):
     lightIntensity: Num(0, 200_000)
     photoperiod: Num(0, 24)
     co2: Num(0, 20000) | None = None
+    vpdMean: Num(0, 20) | None = None
+    """Mean of the VPD of each logged reading (data-logger imports); more accurate than VPD at the mean."""
+    readings: Int(1, 1_000_000) | None = None
+    """Number of logged readings the day was computed from (data-logger imports)."""
+    coverage: Pct | None = None
+    """Share of the day covered by logged readings, % (data-logger imports)."""
 
     @model_validator(mode="after")
     def _temperatures(self):
@@ -430,6 +447,7 @@ SCHEMAS: dict[str, type[Record]] = {
     "batches": Batch,
     "germinationCounts": GerminationCount,
     "growthMeasurements": GrowthMeasurement,
+    "plantMeasurements": PlantMeasurement,
     "climateReadings": ClimateReading,
     "weatherDays": WeatherDay,
     "fertigationEvents": FertigationEvent,

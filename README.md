@@ -27,11 +27,16 @@ can be explored. Examples are labelled in the app and can be removed in **Settin
 |---|---|
 | Overview | Nursery summary, items needing attention, greenhouse climate, outdoor weather, quick entry |
 | Nursery | Nursery batches, seed lots, species database, provenance & lineage, stock & forecasts, spatial mapping |
-| Measurements | Germination tracker, growth & morphometrics, survival & mortality, treatment logs, irrigation log, substrate & nutrients |
-| Environment | Greenhouse climate, outdoor weather, instrument calibration |
-| Research & analysis | Method guide, experimental design (ANOVA), field surveys, calculators |
-| Reports & data | Word/PDF reports and labels, Excel/CSV import |
-| Help & settings | Research assistant, settings (backup, users, password, sign out) |
+| Measurements | Germination tracker, growth & morphometrics (sample means and individual plants), survival & mortality, treatment logs, irrigation log, substrate & nutrients |
+| Environment | Greenhouse climate (with data-logger import), outdoor weather, instrument calibration |
+| Research | Method guide, experimental design (ANOVA, binomial and repeated-measures models), field surveys, calculators |
+| Tools | Word/PDF reports and labels, Excel/CSV import, research assistant, settings (appearance, backup, users, sign out) |
+
+Settings → Appearance offers five colour themes (Slate, Forest, Herbarium, Hydrology, High
+contrast), each with a light and a dark version that follows the device or the ⋮ menu. All meet
+WCAG AAA contrast for text. A faint psychrometric chart can be shown at the right of each page
+header on wide screens. It plots relative-humidity curves from the Tetens equation and the
+0.8–1.2 kPa VPD band. The choice is remembered in the browser.
 
 ## Deploy
 
@@ -125,6 +130,10 @@ agroclimatic/
   science/calculations.py  germination, seedling quality, climate, fertigation formulas
   science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot / factorial randomisation
   science/anova.py         ANOVA, Tukey HSD, compact letters, assumption tests
+  science/glm_binomial.py  logistic (binomial) model for counts out of a total
+  science/repeated.py      repeated-measures ANOVA and linear mixed model
+  science/plants.py        individual-plant summaries and per-plant growth rates
+  science/logger.py        daily climate from data-logger readings
   science/sampling.py      seeded field-survey layouts (quadrats, transects, PCQ points)
   science/vegetation.py    phytosociology, PCQ, cover, diversity, rarefaction, sample size
   science/method_guide.py  research-design recommendations with references
@@ -133,7 +142,7 @@ agroclimatic/
   data/backup.py           JSON backup and restore
   data/seed.py             reference species and example records
   services/                Gemini client; record summaries for the research assistant
-  ui/                      shared Streamlit helpers and chart styling
+  ui/                      shared Streamlit helpers, chart styling, themes and logo (ui/theme.py)
 tests/                     pytest suite
 scripts/                   generators for the SciPy / statsmodels reference values
 ```
@@ -141,7 +150,8 @@ scripts/                   generators for the SciPy / statsmodels reference valu
 Data model:
 
 ```
-Species ─< SeedLot ─< Batch ─< germination counts, growth measurements, fertigation,
+Species ─< SeedLot ─< Batch ─< germination counts, growth measurements (sample means and
+                              individual tagged plants), fertigation,
                               pest observations, pre-sowing treatments, mortality,
                               irrigation, leachate tests
 Greenhouse ─< bench placements ─> Batch
@@ -178,6 +188,26 @@ Experiment ─< trial variables (one value per plot)
   RCBD) with adjusted means, Tukey–Kramer tests and a test of equal slopes; linear regression
   with Spearman's ρ. A replicate planner using the noncentral F distribution. Checked against
   statsmodels and scikit-posthocs (`scripts/stats2_reference.py`).
+- **Counts out of a total** (germination, survival, rooting): logistic regression (binomial
+  GLM) per plot, rather than ANOVA on percentages (Warton & Hui 2011). Type II
+  likelihood-ratio tests; when the data are overdispersed (Pearson φ > 1) quasi-binomial F tests
+  and standard errors scaled by √φ (McCullagh & Nelder 1989). Estimated percentages with 95 %
+  intervals computed on the logit scale, pairwise odds ratios with Holm adjustment and compact
+  letters. CRD, RCBD, Latin square and two-factor factorial. Checked against statsmodels.
+- **Measurements repeated over time** on the same plots: split-plot-in-time repeated-measures
+  ANOVA with Greenhouse–Geisser and Huynh–Feldt (Lecoutre-corrected) sphericity corrections,
+  and a linear mixed model with a random plot intercept fitted by REML, which keeps plots with
+  missing dates. Checked against textbook sums of squares and statsmodels MixedLM.
+- **Individual plants**: tagged seedlings measured on each date; per-date n, mean, SD, 95 %
+  t interval and CV for height and root-collar diameter, H/D and Dickson index computed per plant
+  then averaged, and the relative height growth rate as the mean of per-plant
+  (ln H₂ − ln H₁)/Δt with a 95 % interval (Hoffmann & Poorter 2002).
+- **Data-logger import** (Greenhouse climate page): CSV or Excel exports of temperature/humidity
+  loggers, optionally with PAR (or lux, converted for sunlight) and CO₂. Metadata lines are
+  skipped, day/month order is detected, and readings become one record per day:
+  time-weighted means, minimum and maximum, VPD averaged over the readings (avoiding the
+  underestimate of VPD at the mean temperature), the daily light integral summed from PAR, and
+  the share of the day logged; days with gaps are left out rather than filled in.
 
 - **Choosing a design** (Method guide page): from the research objective and the site (gradients,
   life form, spatial pattern) to a recommended experimental or sampling design, with how to carry
