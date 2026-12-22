@@ -272,3 +272,121 @@ def test_weather_page_and_home_show_stored_forecast_and_alerts():
     assert not home.exception, [e.value for e in home.exception]
     assert any(h.value == "Outdoor weather · Test nursery" for h in home.subheader)
     assert any("Frost forecast" in m.value for m in home.markdown)
+
+
+def test_binomial_and_repeated_measures_sections_on_a_trial():
+    from agroclimatic.data.store import Store
+    from agroclimatic.science.trial_design import generate_layout
+
+    s = Store(os.environ["AGROCLIMATIC_DB"])
+    trts = ["Control", "GA3", "Cold"]
+    plots = generate_layout("RCBD", trts, 4, 5)
+    exp = s.add(
+        "experiments",
+        {
+            "name": "Count and time check",
+            "designType": "RCBD",
+            "treatments": trts,
+            "replicates": 4,
+            "blocks": 4,
+            "assignments": plots,
+            "seed": 5,
+            "layoutVersion": 2,
+        },
+    )
+    effect = {"Control": 0, "GA3": 12, "Cold": 6}
+    nos = [str(p.get("plot") or i + 1) for i, p in enumerate(plots)]
+    variables = {
+        "Germinated": {
+            n: 20 + effect[p["treatment"]] + (i % 3) for i, (n, p) in enumerate(zip(nos, plots, strict=True))
+        },
+        "Seeds sown": dict.fromkeys(nos, 50),
+        "Height d30": {
+            n: 4 + effect[p["treatment"]] / 10 + (i % 4) * 0.2 for i, (n, p) in enumerate(zip(nos, plots, strict=True))
+        },
+        "Height d60": {
+            n: 7 + effect[p["treatment"]] / 5 + (i % 3) * 0.3 for i, (n, p) in enumerate(zip(nos, plots, strict=True))
+        },
+    }
+    ids = {}
+    for name, values in variables.items():
+        ids[name] = s.add("trialVariables", {"experimentId": exp["id"], "name": name, "unit": "", "values": values})[
+            "id"
+        ]
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+    at.switch_page("app_pages/experiments.py")
+    at.session_state["exp-pick"] = exp["id"]
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    at.selectbox(key=f"bin-s-{exp['id']}").set_value(ids["Germinated"])
+    at.selectbox(key=f"bin-t-{exp['id']}").set_value(ids["Seeds sown"])
+    at.multiselect(key=f"rm-{exp['id']}").set_value([ids["Height d30"], ids["Height d60"]])
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    text = " ".join(m.value for m in at.markdown)
+    assert "Analysis of deviance" in text and "estimated percentages" in text
+    assert "Repeated-measures ANOVA" in text and "Linear mixed model" in text
+    assert any("dispersion φ" in c.value for c in at.caption)
+    assert any("Greenhouse–Geisser" in c.value for c in at.caption)
+    # the same total on every plot gives the same deviance table
+    at.selectbox(key=f"bin-t-{exp['id']}").set_value("fixed")
+    at.run()
+    at.number_input(key=f"bin-n-{exp['id']}").set_value(50)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Deviance (χ²)" in df.value.columns for df in at.dataframe)
+
+
+def test_individual_plants_summary_growth_rate_and_logger_reading():
+    from agroclimatic.data.store import Store
+
+    s = Store(os.environ["AGROCLIMATIC_DB"])
+    for day, factor in [("2025-04-01", 1.0), ("2025-04-15", 1.6)]:
+        for i in range(1, 9):
+            s.add(
+                "plantMeasurements",
+                {
+                    "batchId": "ex-nb-2024-002",
+                    "date": day,
+                    "plant": f"P{i}",
+                    "heightCm": (4 + i * 0.2) * factor,
+                    "rcdMm": 1 + i * 0.05,
+                },
+            )
+    s.add(
+        "climateReadings",
+        {
+            "date": "2099-01-01",
+            "tempMin": 15.0,
+            "tempMax": 35.0,
+            "tempMean": 25.0,
+            "humidity": 60.0,
+            "lightIntensity": 500.0,
+            "photoperiod": 12.0,
+            "vpdMean": 1.5,
+            "readings": 144,
+            "coverage": 100.0,
+        },
+    )
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.switch_page("app_pages/morphometrics.py")
+    at.session_state["morph-batch"] = "ex-nb-2024-002"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Individual plants" == h.value for h in at.subheader)
+    rgr = next(m for m in at.metric if m.label == "Relative height growth rate")
+    assert float(rgr.value.split()[0]) == pytest.approx(__import__("math").log(1.6) / 14, abs=5e-5)
+    add = next(b for b in at.button if b.label.startswith("Add the 2025-04-15 means"))
+    add.click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(g.get("date") == "2025-04-15" and g["sampleSize"] == 8 for g in s.list("growthMeasurements"))
+
+    at = run("app_pages/environment.py")
+    assert not at.exception, [e.value for e in at.exception]
+    vpd_metric = next(m for m in at.metric if m.label == "VPD")
+    assert vpd_metric.value == "1.50 kPa"  # the logged mean, not VPD at the mean temperature (1.27 kPa)
+    assert any(e.label == "Import a data-logger file" for e in at.expander)

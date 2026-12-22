@@ -2,16 +2,17 @@
 
 **Date:** 22 December 2026 · **Scope:** the full app after the sign-in, layout and statistics
 update (first-start administrator set-up, reorganised menus, confidence intervals, effect sizes,
-detailed reports). **Result: all tests passed;** five defects found during testing were fixed
-before release (section 6).
+detailed reports), then the update adding binomial models, repeated measures, individual-plant
+records and data-logger import (section 5a). **Result: all tests passed;** seven defects found
+during testing were fixed before release (sections 5a and 6).
 
 ## 1. Summary
 
 | Test level | What was run | Result |
 |---|---|---|
-| Automated tests, current libraries | 187 tests, Python 3.13, Streamlit 1.67, SciPy 1.18, pandas 3.0, PostgreSQL 16 | 187 passed |
-| Automated tests, oldest supported libraries | Same suite, Python 3.11, Streamlit 1.65, SciPy 1.12, pandas 2.2, matplotlib 3.8, psycopg 3.1 | 187 passed (14 deprecation warnings, all from inside the old matplotlib and pyparsing releases) |
-| Without PostgreSQL | Suite with the database tests skipped | 176 passed, 4 skipped (the PostgreSQL-only tests) |
+| Automated tests, current libraries | 205 tests, Python 3.13, Streamlit 1.67, SciPy 1.18, pandas 3.0, PostgreSQL 16 | 205 passed |
+| Automated tests, oldest supported libraries | Same suite, Python 3.11, Streamlit 1.65, SciPy 1.12, pandas 2.2, matplotlib 3.8, psycopg 3.1 | 205 passed (14 deprecation warnings, all from inside the old matplotlib and pyparsing releases) |
+| Without PostgreSQL | Suite with the database tests skipped | 194 passed, 4 skipped (the PostgreSQL-only tests) |
 | Accuracy against published values | 29 checks against printed tables and textbook values (section 3) | 29 within tolerance |
 | Independent statistical cross-check | ANOVA, effect sizes, rank tests, ANCOVA, power against statsmodels 0.15 / SciPy | Agree to ≤ 1 × 10⁻⁹ relative |
 | End-to-end in a real browser (Chromium) | First-start set-up, sign-in rules, 240 page views, report downloads | 17 of 17 checks passed |
@@ -22,7 +23,9 @@ before release (section 6).
 
 | File | Tests | What it covers |
 |---|---|---|
-| test_pages.py | 39 | Every page renders without error; batch, germination, trial, factorial, weather and home workflows |
+| test_pages.py | 41 | Every page renders without error; batch, germination, trial, factorial, binomial, repeated-measures, individual-plant, weather and home workflows |
+| test_models.py | 8 | Binomial model and repeated-measures ANOVA / mixed model against statsmodels and textbook values |
+| test_logger_plants.py | 8 | Data-logger daily values, gaps, file reading and date order; individual-plant statistics |
 | test_vegetation.py | 25 | Survey statistics against hand-worked values; point-centred quarter density checked by simulating forests of known density |
 | test_stats2.py | 20 | Factorial ANOVA, ANCOVA, Kruskal–Wallis/Dunn, Friedman, power, transformations, germination curve, against statsmodels and scikit-posthocs |
 | test_data_tools.py | 16 | Excel/CSV import, Word and PDF reports, labels; reports carry confidence intervals, effect sizes, Methods and references |
@@ -133,17 +136,42 @@ The first browser run stopped on an ambiguous selector in the test script itself
 "Experiment" appears twice on the Reports page); the script was corrected and the full run
 repeated from a fresh database.
 
+## 5a. Update: binomial models, repeated measures, individual plants, data-logger import
+
+| Check | Result |
+|---|---|
+| Binomial model on an RCBD and a 2 × 2 factorial vs statsmodels GLM | likelihood-ratio χ², deviance, φ, quasi-F, estimated percentages, intervals and odds ratios agree to ≈ 1 × 10⁻¹⁰ |
+| Repeated-measures ANOVA vs textbook split-plot-in-time sums of squares | all sums of squares, df (error (a) 9, error (b) 24) and F agree |
+| Greenhouse–Geisser ε vs Box's formula | agree |
+| Mixed model with missing values vs statsmodels MixedLM (REML) | fixed effects within 1 × 10⁻⁷, variances within 1 × 10⁻⁶, log-likelihood equal |
+| Logger: constant conditions, 10-min readings | mean, VPD, DLI (21.6 mol m⁻² d⁻¹) and photoperiod exact |
+| Logger: sine-wave temperature | mean VPD of readings exceeds VPD at the mean temperature (Jensen's inequality) |
+| Logger: 3-hour gap and a 6-hour day | gap not filled (coverage 88.2 %), short day left out at 90 % |
+| Logger file in a real browser (metadata lines, DD/MM dates, PAR, CO₂) | 2 complete days saved, partial day left out, values equal an independent calculation (VPD 0.890 kPa against 0.793 kPa at the mean) |
+| Individual plants: summary, H/D, growth rate | match hand-worked values; only plants measured on both dates are paired |
+
+One defect was found and fixed during this round. A logger file whose days were all 12 or less
+(10–12 December written as 10/12–12/12) was read month-first and saved as 12 October and
+12 November. The order is now chosen by continuity: a continuous log spans days, not months.
+The preview also states which order was used. Another defect was in the entry table for
+individual plants: it failed when the previous date had fewer than ten tagged plants. Both
+have regression tests.
+
 ## 7. Known limitations
 
 - **Independence assumption:** Wilson intervals treat seeds or seedlings as independent. Seeds
   in one tray or bed share conditions, so the true uncertainty is larger; compare treatments
   with replicated units and the ANOVA (the reports say so).
-- **Daily VPD** is computed from the daily mean temperature and humidity. Because saturation
-  vapour pressure is convex in temperature, this tends to underestimate the mean VPD on days
-  with a wide temperature range. Outdoor VPD uses the FAO-56 method (Tmax and Tmin averaged).
+- **Daily VPD** entered by hand is computed from the daily mean temperature and humidity, which
+  tends to underestimate mean VPD on days with a wide temperature range; days imported from a
+  data logger use the mean of per-reading VPD instead. Outdoor VPD uses the FAO-56 method.
 - **VPD classes** are horticultural guidance ranges, not species thresholds.
-- **Growth records** store sample means only, so there is no SD or interval for height or
-  diameter. Individual-plant entry would be needed for that.
+- **Binomial and repeated-measures models** cover CRD, RCBD, Latin square and two-factor
+  factorial trials. Split-plot trials need a generalised mixed model with two random terms (R
+  lme4); the app says so. The mixed model has a random plot intercept only (compound symmetry);
+  check the Greenhouse–Geisser ε when correlations decay over time.
+- **Lux conversion** (54 lux per µmol m⁻² s⁻¹) holds for sunlight only; use a quantum sensor
+  under lamps.
 - **Not testable in this environment:** live calls to Open-Meteo (blocked by the network; the
   parser and formulas are tested on recorded responses), the Gemini assistant (no key; offline
   mode tested), and building the Docker image (registry rate limit; an equivalent install was
@@ -155,7 +183,7 @@ repeated from a fresh database.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                         # 176 passed, 4 skipped (PostgreSQL tests skipped)
-AGROCLIMATIC_TEST_PG=postgresql://... python -m pytest -q   # 187 passed
+python -m pytest -q                         # 194 passed, 4 skipped (PostgreSQL tests skipped)
+AGROCLIMATIC_TEST_PG=postgresql://... python -m pytest -q   # 205 passed
 python scripts/validate_accuracy.py         # published-value table above
 ```

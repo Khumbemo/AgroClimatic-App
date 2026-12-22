@@ -35,6 +35,7 @@ idx = BatchIndex(s)
 LINKED = {
     "germinationCounts": ("Germination counts", "app_pages/germination.py"),
     "growthMeasurements": ("Growth measurements", "app_pages/morphometrics.py"),
+    "plantMeasurements": ("Individual plant measurements", "app_pages/morphometrics.py"),
     "fertigationEvents": ("Fertigation events", "app_pages/treatments.py"),
     "pestObservations": ("Pest observations", "app_pages/treatments.py"),
     "preSowingTreatments": ("Pre-sowing treatments", "app_pages/treatments.py"),

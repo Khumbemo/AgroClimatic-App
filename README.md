@@ -125,6 +125,10 @@ agroclimatic/
   science/calculations.py  germination, seedling quality, climate, fertigation formulas
   science/trial_design.py  seeded CRD / RCBD / Latin square / split-plot / factorial randomisation
   science/anova.py         ANOVA, Tukey HSD, compact letters, assumption tests
+  science/glm_binomial.py  logistic (binomial) model for counts out of a total
+  science/repeated.py      repeated-measures ANOVA and linear mixed model
+  science/plants.py        individual-plant summaries and per-plant growth rates
+  science/logger.py        daily climate from data-logger readings
   science/sampling.py      seeded field-survey layouts (quadrats, transects, PCQ points)
   science/vegetation.py    phytosociology, PCQ, cover, diversity, rarefaction, sample size
   science/method_guide.py  research-design recommendations with references
@@ -141,7 +145,8 @@ scripts/                   generators for the SciPy / statsmodels reference valu
 Data model:
 
 ```
-Species ─< SeedLot ─< Batch ─< germination counts, growth measurements, fertigation,
+Species ─< SeedLot ─< Batch ─< germination counts, growth measurements (sample means and
+                              individual tagged plants), fertigation,
                               pest observations, pre-sowing treatments, mortality,
                               irrigation, leachate tests
 Greenhouse ─< bench placements ─> Batch
@@ -178,6 +183,26 @@ Experiment ─< trial variables (one value per plot)
   RCBD) with adjusted means, Tukey–Kramer tests and a test of equal slopes; linear regression
   with Spearman's ρ. A replicate planner using the noncentral F distribution. Checked against
   statsmodels and scikit-posthocs (`scripts/stats2_reference.py`).
+- **Counts out of a total** (germination, survival, rooting): logistic regression (binomial
+  GLM) per plot, rather than ANOVA on percentages (Warton & Hui 2011). Type II
+  likelihood-ratio tests; when the data are overdispersed (Pearson φ > 1) quasi-binomial F tests
+  and standard errors scaled by √φ (McCullagh & Nelder 1989). Estimated percentages with 95 %
+  intervals computed on the logit scale, pairwise odds ratios with Holm adjustment and compact
+  letters. CRD, RCBD, Latin square and two-factor factorial. Checked against statsmodels.
+- **Measurements repeated over time** on the same plots: split-plot-in-time repeated-measures
+  ANOVA with Greenhouse–Geisser and Huynh–Feldt (Lecoutre-corrected) sphericity corrections,
+  and a linear mixed model with a random plot intercept fitted by REML, which keeps plots with
+  missing dates. Checked against textbook sums of squares and statsmodels MixedLM.
+- **Individual plants**: tagged seedlings measured on each date; per-date n, mean, SD, 95 %
+  t interval and CV for height and root-collar diameter, H/D and Dickson index computed per plant
+  then averaged, and the relative height growth rate as the mean of per-plant
+  (ln H₂ − ln H₁)/Δt with a 95 % interval (Hoffmann & Poorter 2002).
+- **Data-logger import** (Greenhouse climate page): CSV or Excel exports of temperature/humidity
+  loggers, optionally with PAR (or lux, converted for sunlight) and CO₂. Metadata lines are
+  skipped, day/month order is detected, and readings become one record per day:
+  time-weighted means, minimum and maximum, VPD averaged over the readings (avoiding the
+  underestimate of VPD at the mean temperature), the daily light integral summed from PAR, and
+  the share of the day logged; days with gaps are left out rather than filled in.
 
 - **Choosing a design** (Method guide page): from the research objective and the site (gradients,
   life form, spatial pattern) to a recommended experimental or sampling design, with how to carry
