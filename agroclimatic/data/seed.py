@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from datetime import date, timedelta
 
 from ..science.sampling import build_layout
@@ -261,14 +262,67 @@ def load_examples(store: Store, today: date | None = None) -> None:
         store.put("surveys", example_survey())
 
 
-def remove_examples(store: Store) -> int:
-    """Delete every record marked as an example; returns how many were removed."""
+# Fields that point at another record, and the collection they point into.
+_REFERENCES = {
+    "batchId": "batches",
+    "seedLotId": "seedLots",
+    "experimentId": "experiments",
+    "greenhouseId": "greenhouses",
+}
+
+
+def is_example(record: dict) -> bool:
+    """Marked as an example and never changed (versions before December 2026 kept the mark on edited ones)."""
+    return bool(record.get("isExample")) and record.get("updatedAt") == record.get("createdAt")
+
+
+def _references(value) -> Iterator[tuple[str, str]]:
+    """Every (collection, id) a record points at, including inside lists such as bench placements."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in _REFERENCES and v:
+                yield _REFERENCES[k], v
+            else:
+                yield from _references(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _references(v)
+
+
+def split_examples(store: Store) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:
+    """
+    (examples to remove, examples to keep) as (collection, record) pairs. An example is kept when
+    the user changed it, or when a record that stays belongs to it, directly or through another one.
+    """
     from .schema import COLLECTIONS
 
-    removed = 0
+    marked, staying = {}, []
     for col in COLLECTIONS:
         for r in store.list(col):
-            if r.get("isExample"):
-                store.remove(col, r["id"])
-                removed += 1
-    return removed
+            if is_example(r):
+                marked[col, r["id"]] = r
+            else:
+                staying.append((col, r))
+    keep = [(col, r) for col, r in staying if r.get("isExample")]
+    while staying:
+        _, r = staying.pop()
+        for ref in _references(r):
+            if ref in marked:
+                kept = (ref[0], marked.pop(ref))
+                keep.append(kept)
+                staying.append(kept)
+    return [(col, r) for (col, _), r in marked.items()], keep
+
+
+def remove_examples(store: Store) -> tuple[int, int]:
+    """
+    Delete the example records that none of the user's own records need. Those that are kept lose
+    their example mark. Returns (removed, kept).
+    """
+    with store.transaction():
+        remove, keep = split_examples(store)
+        for col, r in remove:
+            store.remove(col, r["id"])
+        for col, r in keep:
+            store.put(col, {**r, "isExample": None})
+    return len(remove), len(keep)

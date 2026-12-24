@@ -107,9 +107,17 @@ class _Records:
         existing = self.get(collection, record_id)
         if existing is None:
             raise KeyError(f"No {collection} record with id {record_id}")
+        # An example that has been changed holds the user's own data, so it stops being an example.
         return self.put(
             collection,
-            {**existing, **patch, "id": record_id, "createdAt": existing["createdAt"], "updatedAt": self.now()},
+            {
+                **existing,
+                "isExample": None,
+                **patch,
+                "id": record_id,
+                "createdAt": existing["createdAt"],
+                "updatedAt": self.now(),
+            },
         )
 
     def remove(self, collection: str, record_id: str) -> None:

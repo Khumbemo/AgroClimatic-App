@@ -66,8 +66,47 @@ def test_seed_once_is_idempotent_and_examples_are_removable(store):
     assert store.count("batches") == 2 and store.count("climateReadings") == 7
     assert store.list("climateReadings")[-1]["date"] == "2026-10-07"
     assert store.count("trialVariables") == 1
-    removed = remove_examples(store)
-    assert removed > 0 and store.count("batches") == 0 and store.count("species") == 3
+    removed, kept = remove_examples(store)
+    assert removed > 0 and kept == 0 and store.count("batches") == 0 and store.count("species") == 3
+
+
+def test_removing_examples_keeps_what_the_users_own_records_need(store):
+    seed_once(store, examples=True, today=date(2026, 10, 7))
+    own = store.add("germinationCounts", {"batchId": "ex-nb-2024-001", "date": "2024-04-02", "count": 7})
+    trial = store.list("trialVariables")[0]
+    mine = store.add("trialVariables", {"experimentId": trial["experimentId"], "name": "Mine", "values": {"1": 2.5}})
+    lot = store.get("batches", "ex-nb-2024-001")["seedLotId"]
+
+    remove_examples(store)
+    # the count's batch, that batch's seed lot, and the variable's experiment stay, as the user's own
+    assert [b["id"] for b in store.list("batches")] == ["ex-nb-2024-001"]
+    assert [x["id"] for x in store.list("seedLots")] == [lot]
+    assert [e["id"] for e in store.list("experiments")] == [trial["experimentId"]]
+    # the examples beside them go
+    assert [c["id"] for c in store.list("germinationCounts")] == [own["id"]]
+    assert [v["id"] for v in store.list("trialVariables")] == [mine["id"]]
+    assert store.count("surveys") == store.count("climateReadings") == store.count("growthMeasurements") == 0
+    assert not any(r.get("isExample") for c in ("batches", "seedLots", "experiments") for r in store.list(c))
+    assert remove_examples(store) == (0, 0)
+
+
+def test_removing_examples_keeps_a_batch_on_the_users_own_bench(store):
+    seed_once(store, examples=True, today=date(2026, 10, 7))
+    place = {"row": 0, "col": 0, "batchId": "ex-nb-2024-002", "status": "sown"}
+    store.add("greenhouses", {"name": "GH 1", "rows": 2, "cols": 2, "placements": [place]})
+    remove_examples(store)
+    assert [b["id"] for b in store.list("batches")] == ["ex-nb-2024-002"]
+
+
+def test_an_edited_example_becomes_the_users_own(store):
+    seed_once(store, examples=True, today=date(2026, 10, 7))
+    store.update("batches", "ex-nb-2024-001", {"batchNumber": "MY-1"})
+    assert not store.get("batches", "ex-nb-2024-001").get("isExample")
+    # edited with an older version, which left the example mark in place
+    old = store.get("batches", "ex-nb-2024-002")
+    store.put("batches", {**old, "batchNumber": "MY-2", "updatedAt": "2026-11-01T08:00:00.000Z"})
+    remove_examples(store)
+    assert sorted(b["batchNumber"] for b in store.list("batches")) == ["MY-1", "MY-2"]
 
 
 def test_examples_do_not_touch_existing_records(store):

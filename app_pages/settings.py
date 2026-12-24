@@ -6,13 +6,20 @@ import streamlit as st
 from agroclimatic import __version__
 from agroclimatic.data.accounts import AccountError, create_user, delete_user, set_password, verify_password
 from agroclimatic.data.backup import export_backup, restore_backup
+from agroclimatic.data.fields import COLLECTION_LABELS
 from agroclimatic.data.schema import COLLECTIONS
-from agroclimatic.data.seed import load_examples, remove_examples
+from agroclimatic.data.seed import load_examples, remove_examples, split_examples
 from agroclimatic.data.store import DEFAULT_WORKSPACE
 from agroclimatic.services.ai import ai_enabled, model
 from agroclimatic.ui import theme
 from agroclimatic.ui.auth import accounts_enabled, current_user, password_enabled, sign_out
 from agroclimatic.ui.common import accounts_store, flash, header, row, store
+
+
+def example_name(collection: str, record: dict) -> str:
+    name = next((record[k] for k in ("batchNumber", "lotNumber", "name", "date") if record.get(k)), record["id"])
+    return f"{COLLECTION_LABELS.get(collection, collection)}: {name}"
+
 
 s = store()
 header("Settings")
@@ -112,13 +119,30 @@ with data_tab:
             st.rerun()
 
     st.subheader("Example records", anchor=False)
-    n_examples = sum(1 for col in COLLECTIONS for r in s.list(col) if r.get("isExample"))
-    if n_examples:
-        st.write(f"{n_examples} example records are included so every tool can be explored.")
+    examples, needed = split_examples(s)
+    if examples or needed:
+        n_examples = len(examples) + len(needed)
+        st.write(
+            f"{n_examples} example record{'s are' if n_examples != 1 else ' is'} included so every tool can be explored."
+        )
         with st.popover("Remove example records"):
-            st.write("Delete every record marked as an example? Your own records are kept.")
+            st.write(
+                f"Delete {len(examples)} example record{'s' if len(examples) != 1 else ''}? Your own records are kept."
+            )
+            if needed:
+                names = [example_name(col, r) for col, r in needed]
+                st.write(
+                    f"{len(needed)} stay{'s' if len(needed) == 1 else ''}, as your own from now on, because you changed "
+                    f"{'it' if len(needed) == 1 else 'them'} or your records belong to {'it' if len(needed) == 1 else 'them'}: "
+                    + "; ".join(names[:6])
+                    + (f" and {len(names) - 6} more." if len(names) > 6 else ".")
+                )
             if st.button("Remove", type="primary"):
-                flash(f"Removed {remove_examples(s)} example records.")
+                removed, kept = remove_examples(s)
+                flash(
+                    f"Removed {removed} example record{'s' if removed != 1 else ''}."
+                    + (f" Kept {kept} that your own data needs." if kept else "")
+                )
                 st.rerun()
     else:
         st.write("No example records.")
