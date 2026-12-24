@@ -18,7 +18,8 @@ The app opens at http://localhost:8501 and asks you to create the administrator 
 first time (see *Sign-in and accounts*). It adapts to phones, tablets and laptops: six destinations sit in a left rail on laptops and tablets and in a bar at the bottom on phones, and rows of figures and form fields wrap instead of shrinking. On first start it creates `data/agroclimatic.db`
 (SQLite) with three reference species and a set of example records (batches, climate
 readings, germination counts, growth measurements and an RCBD substrate trial) so every tool
-can be explored. Examples are labelled in the app and can be removed in **Settings**. Set
+can be explored. Examples are labelled in the app and can be removed in **Settings**;
+ones you have edited, or that your own records belong to, are kept. Set
 `AGROCLIMATIC_EXAMPLES=0` to start empty.
 
 ### On Windows: start and update with a double-click
